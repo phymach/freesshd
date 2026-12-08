@@ -70,9 +70,8 @@ func TestFR5_StopClosesLiveSessions(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("Stop must close existing SSH connections")
 	}
-	if n := e.reg.Count("SSH"); n != 0 {
-		t.Errorf("registry still has %d SSH entries", n)
-	}
+	// the per-connection goroutine removes its registry entry asynchronously
+	waitFor(t, "SSH registry cleanup", 5*time.Second, func() bool { return e.reg.Count("SSH") == 0 })
 }
 
 // ---------------- AC-5 ----------------

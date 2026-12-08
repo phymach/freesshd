@@ -65,7 +65,7 @@ func TestAC11_GenerateLoadDescribe(t *testing.T) {
 			if got := ssh.FingerprintSHA256(s.PublicKey()); !strings.Contains(info.SHA256, strings.TrimPrefix(got, "SHA256:")) {
 				t.Errorf("SHA256 fingerprint mismatch: %q vs %q", info.SHA256, got)
 			}
-			if got := ssh.FingerprintLegacyMD5(s.PublicKey()); got[4:] != info.MD5 {
+			if got := ssh.FingerprintLegacyMD5(s.PublicKey()); strings.TrimPrefix(got, "MD5:") != info.MD5 {
 				t.Errorf("MD5 fingerprint mismatch: %q vs %q", info.MD5, got)
 			}
 		})

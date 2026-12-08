@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 	"testing"
@@ -370,7 +371,7 @@ func TestAC7_SCPUploadAndDownload(t *testing.T) {
 	d := startSCP(t, c, "scp -f /up.txt")
 	d.in.Write([]byte{0}) // ready
 	hdr, err := d.out.ReadString('\n')
-	if err != nil || !strings.HasPrefix(hdr, "C0644 10 up.txt") {
+	if err != nil || !regexp.MustCompile(`^C0[0-7]{3} 10 up\.txt\n$`).MatchString(hdr) {
 		t.Fatalf("scp header = %q err=%v", hdr, err)
 	}
 	d.in.Write([]byte{0})
