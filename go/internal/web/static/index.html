@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>freeSSHd administration</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><h1>freeSSHd</h1><span id="msg" role="status"></span></header>
+<div id="layout">
+  <nav id="tabs">
+    <button data-tab="status" class="active">Server status</button>
+    <button data-tab="telnet">Telnet</button>
+    <button data-tab="ssh">SSH</button>
+    <button data-tab="authentication">Authentication</button>
+    <button data-tab="encryption">Encryption</button>
+    <button data-tab="tunneling">Tunneling</button>
+    <button data-tab="sftp">SFTP</button>
+    <button data-tab="users">Users</button>
+    <button data-tab="hostrestrictions">Host restrictions</button>
+    <button data-tab="logging">Logging</button>
+    <button data-tab="online">Online users</button>
+    <button data-tab="hostkeys">Host keys</button>
+  </nav>
+  <main id="content"></main>
+</div>
+<script src="app.js"></script>
+</body>
+</html>
