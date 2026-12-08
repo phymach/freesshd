@@ -137,7 +137,7 @@ freeSSHd 是 Windows 上的 SSH／Telnet 伺服器，以 C++／ATL／WTL 撰寫�
 | Q1 | 原版 GUI 的替代方案 | **B：內建 Web 管理介面**，只綁定本機 |
 | Q2 | 目標平台 | **A：核心跨平台，Windows 功能用 build tag 隔離** |
 | Q3 | NT 使用者的 shell 以什麼身分執行 | **A：依原版，以該使用者本人身分執行**（服務需要用 SYSTEM 執行） |
-| Q4 | 專案位置 | **A：`c:\workspace\freesshd\go\`** |
+| Q4 | 專案位置 | **A：`c:\workspace\freesshd\go\`**（已依 [cleanup-requirements](cleanup-requirements.md) FR-8 攤平到 repo 根目錄） |
 | Q5 | Telnet | 保留，預設關閉 |
 | Q6 | SSHCiphers 列舉值 | 依 WeOnlyDo 官方文件（見 FR-19） |
 | Q7 | 舊版金鑰檔格式 | 嘗試用 PEM／OpenSSH 格式解析，失敗就自動產生（FR-6） |

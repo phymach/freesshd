@@ -39,11 +39,11 @@ flowchart TD
 - 只有 `platform`、`service` 有 `_windows.go` / `_other.go` 檔；其他 package 不得出現 build tag。
 - 設定一律透過 `func() *config.Config`（快照）取得；快照視為唯讀，修改只能走 `config.Store.Update`。
 
-## 2. 目錄與檔案清單（全部新增於 `go/`）
+## 2. 目錄與檔案清單（全部位於 repo 根目錄，見 design-changes C-4）
 
 ```
-go/
-  go.mod                         module github.com/phymach/freesshd/go ；go 1.22
+<repo 根目錄>/
+  go.mod                         module github.com/phymach/freesshd ；go 1.26.0（見 C-3）
   README.md                      建置、執行、遷移說明
   cmd/freesshd/main.go           CLI 進入點與子命令分派
   internal/config/

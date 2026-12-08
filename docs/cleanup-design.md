@@ -32,7 +32,7 @@ images/   （整個目錄）
 執行前用 `git ls-files` 列出根目錄檔案，和上表比對。若出現表上沒有、也不在保留清單的檔案，**停下來回報 team lead**，不要自行判斷。
 
 ### 保留
-`License.txt`、`README.md`（改寫）、`docs/`、`go/`、`.gitignore`／`.gitattributes`（如果有）。
+`License.txt`、`README.md`（改寫）、`docs/`、`go.mod`、`go.sum`、`cmd/`、`internal/`（FR-8 攤平後的位置）、`.gitignore`／`.gitattributes`（如果有）。
 
 ### 修改
 | 檔案 | 改動 |
@@ -40,12 +40,12 @@ images/   （整個目錄）
 | `README.md` | 依 §3.1 改寫 |
 | `docs/requirements.md` | 第 9–12 行的 4 個 `](../xxx.cpp)` 改成永久連結；第 61 行 `log.cpp` 改成連結；第 6 節「修改或刪除原本的 C++ 原始碼」後面加 `（已由 [cleanup-requirements.md](cleanup-requirements.md) 取代）` |
 | `docs/design.md` | 第 197 行 `wildmat.cpp` 改成永久連結 |
-| `go/internal/wildmat/wildmat.go` | 第 2 行 `(wildmat.cpp)` → `(wildmat.cpp; original C++ source: tag legacy-cpp)` |
-| `go/internal/logging/logger.go` | 第 2 行 `(log.cpp)` → `(log.cpp; original C++ source: tag legacy-cpp)` |
-| `go/internal/acceptance/ac02_wildmat_test.go` | 第 14 行 `in wildmat.cpp` 後面加 ` (original C++ source: tag legacy-cpp)` |
-| `go/internal/acceptance/ac09_log_test.go` | 第 58 行 `of log.cpp` 後面加 ` (tag legacy-cpp)` |
+| `internal/wildmat/wildmat.go` | 第 2 行 `(wildmat.cpp)` → `(wildmat.cpp; original C++ source: tag legacy-cpp)` |
+| `internal/logging/logger.go` | 第 2 行 `(log.cpp)` → `(log.cpp; original C++ source: tag legacy-cpp)` |
+| `internal/acceptance/ac02_wildmat_test.go` | 第 14 行 `in wildmat.cpp` 後面加 ` (original C++ source: tag legacy-cpp)` |
+| `internal/acceptance/ac09_log_test.go` | 第 58 行 `of log.cpp` 後面加 ` (tag legacy-cpp)` |
 
-行號以撰寫本文件時為準；實際執行時用 Grep `\.(cpp|h)\b` 在 `go/` 和 `docs/` 重新搜尋，確保沒有遺漏（`ac08_policy_test.go` 的命中是 `.h` 誤判，屬於 `tc.h`，不用改）。
+行號以撰寫本文件時為準；實際執行時用 Grep `\.(cpp|h)\b` 在 `cmd/`、`internal/` 和 `docs/` 重新搜尋，確保沒有遺漏（`ac08_policy_test.go` 的命中是 `.h` 誤判，屬於 `tc.h`，不用改）。
 
 ## 3. 內容規格
 
@@ -55,7 +55,7 @@ images/   （整個目錄）
 
 <一句話：Windows 上的 SSH/SFTP/Telnet 伺服器，以 Go 重寫，相容原版 FreeSSHDService.ini>
 
-建置、執行與遷移說明請見 [go/README.md](go/README.md)。
+<建置、執行與遷移說明（FR-8：直接寫在本 README）>
 
 ## 原版 C++ 原始碼
 
