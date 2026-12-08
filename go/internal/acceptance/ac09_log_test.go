@@ -55,7 +55,7 @@ func eol() string {
 
 const ts = "01-02-2026 03:04:05"
 
-// AC-9: exact strings of log.cpp, with timestamp.
+// AC-9: exact strings of log.cpp (tag legacy-cpp), with timestamp.
 func TestAC9_VerbatimFormats(t *testing.T) {
 	p := logging.Peer{IP: "1.2.3.4", Login: "alice"}
 	type tc struct {

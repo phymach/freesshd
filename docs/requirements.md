@@ -6,10 +6,10 @@
 
 freeSSHd 是 Windows 上的 SSH／Telnet 伺服器，以 C++／ATL／WTL 撰寫，2009 年後就沒有再維護。repo 裡**沒有** SSH 協定本身的實作，協定交給商用 COM 元件 WeOnlyDo `wodSSHServer` 處理（另外用 `wodAppUpdate` 做自動更新）。repo 內實際有的程式碼如下：
 
-- 設定檔讀寫（`FreeSSHDService.ini`）：[freeSSHdHandler.cpp](../freeSSHdHandler.cpp)
-- 使用者與驗證（SHA1 密碼、NT 帳號、公鑰）：[freeSSHdUser.cpp](../freeSSHdUser.cpp)
-- 連線事件的授權規則（主機限制、連線數、服務／通道權限）：[FreeSSHDService.cpp](../FreeSSHDService.cpp)
-- 日誌：[log.cpp](../log.cpp)
+- 設定檔讀寫（`FreeSSHDService.ini`）：[freeSSHdHandler.cpp](https://github.com/phymach/freesshd/blob/legacy-cpp/freeSSHdHandler.cpp)
+- 使用者與驗證（SHA1 密碼、NT 帳號、公鑰）：[freeSSHdUser.cpp](https://github.com/phymach/freesshd/blob/legacy-cpp/freeSSHdUser.cpp)
+- 連線事件的授權規則（主機限制、連線數、服務／通道權限）：[FreeSSHDService.cpp](https://github.com/phymach/freesshd/blob/legacy-cpp/FreeSSHDService.cpp)
+- 日誌：[log.cpp](https://github.com/phymach/freesshd/blob/legacy-cpp/log.cpp)
 - Windows 服務、系統匣圖示、WTL 設定對話框：`maindlg.*`、`pages.*`、`userpages.*`
 
 **目標**：在本 repo 的 `go/` 子目錄建立一個模組化的 Go 專案。SSH／SFTP 改用 `golang.org/x/crypto/ssh` 與 `github.com/pkg/sftp` 實作，取代 wodSSHServer；設定格式與授權行為盡量和原版一致。原版的 GUI 改成本機 Web 管理介面。
@@ -58,7 +58,7 @@ freeSSHd 是 Windows 上的 SSH／Telnet 伺服器，以 C++／ATL／WTL 撰寫�
 - **FR-21** 以帳號／密碼提示登入，Auth 可以是 0 或 1。Auth=2 的使用者被拒，並記錄 `public key authentication only (not supported by Telnet).`。使用者必須有 `Shell=1`。登入後執行 `TelnetCMD`。
 
 ### 日誌
-- **FR-22** `LogEvents=1` 時，以附加模式寫入 `LogFilePath`。時間戳記格式是 `MM-DD-YYYY HH:MM:SS`，訊息字串與原版 log.cpp 逐字相同（connection、service、user 三類）。
+- **FR-22** `LogEvents=1` 時，以附加模式寫入 `LogFilePath`。時間戳記格式是 `MM-DD-YYYY HH:MM:SS`，訊息字串與原版 [log.cpp](https://github.com/phymach/freesshd/blob/legacy-cpp/log.cpp) 逐字相同（connection、service、user 三類）。
 - **FR-23** `LogResolveIP=1` 時，對 IP 做反向解析，日誌輸出 `HOST <name>`；解析失敗時輸出 `IP <ip>`。
 - **FR-24** 日誌檔寫入失敗時，Windows 改寫 Event Log，其他平台改寫 stderr。
 
@@ -128,7 +128,7 @@ freeSSHd 是 Windows 上的 SSH／Telnet 伺服器，以 C++／ATL／WTL 撰寫�
 - 舊版的二進位設定檔 `FreeSSHDService.cfg`
 - SSH-1 協定，以及 DES、Blowfish、CAST128 加密、hmac-md5
 - COM 註冊（`-RegServer`／`-UnregServer`）、系統匣圖示
-- 修改或刪除原本的 C++ 原始碼
+- 修改或刪除原本的 C++ 原始碼（已由 [cleanup-requirements.md](cleanup-requirements.md) 取代）
 
 ## 7. 待確認問題（已回覆）
 

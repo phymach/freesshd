@@ -1,5 +1,5 @@
 // Package logging writes freeSSHd's log file in the original format
-// (log.cpp): "MM-DD-YYYY HH:MM:SS" timestamps and verbatim messages.
+// (log.cpp; original C++ source: tag legacy-cpp): "MM-DD-YYYY HH:MM:SS" timestamps and verbatim messages.
 package logging
 
 import (

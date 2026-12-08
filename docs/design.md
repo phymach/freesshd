@@ -194,7 +194,7 @@ func (s *Store) OnChange(fn func(old, new *Config))
 
 ```go
 package wildmat
-func Match(text, pattern string) bool // 行為與 wildmat.cpp 相同：'*' 任意長度、'?' 單一字元、其餘逐字比對、區分大小寫；pattern=="*" 一律 true
+func Match(text, pattern string) bool // 行為與 wildmat.cpp（legacy-cpp tag：https://github.com/phymach/freesshd/blob/legacy-cpp/wildmat.cpp）相同：'*' 任意長度、'?' 單一字元、其餘逐字比對、區分大小寫；pattern=="*" 一律 true
 
 package policy
 func CheckHost(ip string, patterns []string, allowMode bool) bool

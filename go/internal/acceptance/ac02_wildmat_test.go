@@ -11,7 +11,7 @@ import (
 
 func sha1Sum(b []byte) [20]byte { return sha1.Sum(b) }
 
-// cDoMatch is a literal transliteration of DoMatch() in wildmat.cpp
+// cDoMatch is a literal transliteration of DoMatch() in wildmat.cpp (original C++ source: tag legacy-cpp)
 // (end == NULL). It returns the C tri-state: 1 = TRUE, 0 = FALSE, -1 = abort.
 // text/pattern are NUL terminated by index bounds.
 func cDoMatch(text, p []byte) int {

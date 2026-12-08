@@ -1,5 +1,5 @@
 // Package wildmat is a port of Rich Salz's wildmat as used by freeSSHd
-// (wildmat.cpp). Supported metacharacters are '*' (any run of characters)
+// (wildmat.cpp; original C++ source: tag legacy-cpp). Supported metacharacters are '*' (any run of characters)
 // and '?' (any single character); everything else matches literally and
 // case-sensitively.
 package wildmat
