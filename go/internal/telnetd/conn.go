@@ -246,17 +246,34 @@ func (s *Server) runShell(conn net.Conn, r *reader, u *config.User, token platfo
 	}
 	r.onResize = func(c, rw int) { proc.Resize(c, rw) }
 
-	done := make(chan struct{}, 2)
+	// The process must be waited for concurrently: on Windows the ConPTY
+	// output only reaches EOF after Wait has closed the pseudo console.
+	inDone := make(chan struct{})
+	outDone := make(chan struct{})
+	exited := make(chan struct{})
 	go func() {
 		io.Copy(proc.Stdin(), r)
-		done <- struct{}{}
+		close(inDone)
 	}()
 	go func() {
 		io.Copy(iacWriter{conn}, proc.Stdout())
-		done <- struct{}{}
+		close(outDone)
 	}()
-	<-done // either side ended
+	go func() {
+		proc.Wait()
+		close(exited)
+	}()
+	select {
+	case <-exited:
+		// let the remaining output drain before hanging up
+		select {
+		case <-outDone:
+		case <-time.After(3 * time.Second):
+		}
+	case <-inDone: // client went away
+	case <-outDone:
+	}
 	conn.Close()
 	proc.Kill()
-	proc.Wait()
+	<-exited
 }
