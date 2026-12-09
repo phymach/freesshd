@@ -63,13 +63,15 @@ jobs:
             echo "::$1 title=$2 ($RUNNER_OS)::$msg"
           }
           grep -E -B 30 -- '^\s*--- FAIL|^panic:|^FAIL\s' test.log | grep -v -E '^=== (RUN|PAUSE|CONT)' > fail.txt || true
-          grep -E -- '^\s*--- SKIP' -A 1 test.log > skip.txt || true
+          grep -h -B 1 -E -- '^\s*--- SKIP' test.log | grep -v -E '^\s*--- (PASS|FAIL)|^--$' > skip.txt || true
           grep -E -- '^\s*--- (PASS|FAIL|SKIP): .*Symlink' test.log > symlink.txt || true
           grep -E -- '^\s*--- FAIL|^FAIL\s|^panic:' test.log > failnames.txt || true
           annotate error "failed test names" failnames.txt
           annotate error "failed tests" fail.txt
           annotate notice "skipped tests" skip.txt
           annotate notice "symlink tests" symlink.txt
+          grep -E -- '^\s*--- (PASS|FAIL|SKIP): .*Service' test.log > service.txt || true
+          annotate notice "service tests" service.txt
           sed -n '/^coverage per package:/,/^total:/p' test.log > coverage.txt
           annotate notice "coverage" coverage.txt
 
