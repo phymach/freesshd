@@ -66,7 +66,7 @@ func TestOperationsOnAnUnknownServiceFail(t *testing.T) {
 	}
 }
 
-func TestInstallRejectsNothingWithoutPrivilegeButNeverLeavesAService(t *testing.T) {
+func TestInstallFailureLeavesNoService(t *testing.T) {
 	name := "freesshd-test-priv-" + randomSuffix(t)
 	exe, _ := os.Executable()
 	err := install(name, exe, filepath.Join(t.TempDir(), "x.ini"), false)
