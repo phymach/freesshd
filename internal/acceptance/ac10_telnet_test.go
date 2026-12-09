@@ -27,7 +27,7 @@ func (e *env) startTelnet() *telnetd.Server {
 	}
 	e.t.Cleanup(func() {
 		_ = s.Stop()
-		e.waitSessionsGone(telnetd.Protocol)
+		e.assertSessionsGone(telnetd.Protocol)
 	})
 	return s
 }

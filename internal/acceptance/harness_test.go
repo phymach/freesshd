@@ -162,21 +162,19 @@ func (e *env) startSSH() *env {
 	srv := e.srv
 	e.t.Cleanup(func() {
 		_ = srv.Stop()
-		e.waitSessionsGone(sshd.Protocol)
+		e.assertSessionsGone(sshd.Protocol)
 	})
 	return e
 }
 
-// waitSessionsGone waits until the connections of protocol have finished
-// after Stop. Stop closes the connections but does not wait for their
-// handlers, which may still be killing a shell whose working directory is in
-// t.TempDir(); on Windows the TempDir cleanup then fails. The session is
-// removed from the registry only after the handler has waited for the shell.
-func (e *env) waitSessionsGone(protocol string) {
+// assertSessionsGone checks, right after Stop, that no connection of protocol
+// is registered any more: Stop waits for the connection handlers (coverage
+// FR-10), so the shells have been waited for and nothing writes to the temp dir.
+func (e *env) assertSessionsGone(protocol string) {
 	e.t.Helper()
-	waitFor(e.t, protocol+" sessions to finish after Stop", 10*time.Second, func() bool {
-		return e.reg.Count(protocol) == 0
-	})
+	if n := e.reg.Count(protocol); n != 0 {
+		e.t.Errorf("%d %s session(s) still registered after Stop", n, protocol)
+	}
 }
 
 func (e *env) addr() string { return e.srv.Addr().String() }

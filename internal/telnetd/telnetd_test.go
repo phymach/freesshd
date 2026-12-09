@@ -429,6 +429,7 @@ type fakeProc struct {
 	exitOnce sync.Once
 	exited   chan struct{}
 	killed   atomic.Bool
+	waited   atomic.Bool // Wait has returned
 
 	mu      sync.Mutex
 	resizes [][2]int
@@ -489,7 +490,7 @@ func (p *fakeProc) Resize(c, r int) error {
 	p.mu.Unlock()
 	return nil
 }
-func (p *fakeProc) Wait() (int, error) { <-p.exited; return 0, nil }
+func (p *fakeProc) Wait() (int, error) { <-p.exited; p.waited.Store(true); return 0, nil }
 func (p *fakeProc) Kill() error        { p.killed.Store(true); p.finish(); return nil }
 func (p *fakeProc) resizeList() [][2]int {
 	p.mu.Lock()
@@ -505,6 +506,7 @@ type testPlatform struct {
 	procs    []*fakeProc
 	spawnErr error // returned with a nil process when set
 	fellBack bool  // return ErrFellBack together with a process
+	stuck    bool  // processes ignore Kill until released (see stuckProc)
 }
 
 func (p *testPlatform) Spawn(spec platform.ProcessSpec) (platform.Process, error) {
@@ -518,6 +520,9 @@ func (p *testPlatform) Spawn(spec platform.ProcessSpec) (platform.Process, error
 	p.procs = append(p.procs, fp)
 	if p.fellBack {
 		return fp, fmt.Errorf("denied: %w", platform.ErrFellBack)
+	}
+	if p.stuck {
+		return &stuckProc{fakeProc: fp}, nil
 	}
 	return fp, nil
 }
@@ -588,12 +593,10 @@ func newFixture(t *testing.T, opts ...func(*config.Config)) *fixture {
 	})
 	t.Cleanup(func() {
 		f.srv.Stop()
-		// Stop returns before the connection goroutines have finished; they
-		// still append to the log file inside the temp dir, which must not
-		// be removed under them.
-		deadline := time.Now().Add(5 * time.Second)
-		for f.reg.Count(Protocol) != 0 && time.Now().Before(deadline) {
-			time.Sleep(10 * time.Millisecond)
+		// Stop waits for the connection handlers (coverage FR-10), so nothing
+		// may still be registered, or writing to the log in the temp dir.
+		if n := f.reg.Count(Protocol); n != 0 {
+			t.Errorf("%d Telnet session(s) still registered after Stop", n)
 		}
 	})
 	return f
