@@ -1,9 +1,72 @@
 # 測試報告：freeSSHd Go 版移植與 C++ 清理
 
-本報告分四部分：(D) 覆蓋率與 CI（coverage-requirements AC-1～7）；(A) 清理驗收（cleanup-requirements AC-1～7）；(B) Go 版第 2 輪（BUG-1 複測，requirements AC-1～15）；(C) Go 版第 1 輪。
+本報告分五部分：(E) 覆蓋率門檻與 Stop 等待（coverage-requirements AC-8、AC-9，並確認 AC-1～7 沒有退步）；(D) 覆蓋率與 CI（coverage-requirements AC-1～7）；(A) 清理驗收（cleanup-requirements AC-1～7）；(B) Go 版第 2 輪（BUG-1 複測，requirements AC-1～15）；(C) Go 版第 1 輪。
 注意：A 之外各節中的檔案路徑，在攤平（cleanup FR-8）之前是 `go/...`，現在一律是 repo 根目錄的相對路徑。
 
 環境：Windows 11、go1.27.4（`C:\Users\PHYMACH\sdk\go\bin\go.exe`，`GOTOOLCHAIN=local`）、分支 `feat/go-port`（commit 077102c 加未提交的測試修正）、go.mod 為 go 1.26.0。
+
+## E. 覆蓋率門檻 80% 與 Stop 等待連線結束（coverage-requirements AC-8、AC-9）
+
+分支 `test/coverage-ci`，驗收的 commit：`4416af2`（分支 head）。CI run 48317826787（https://github.com/phymach/freesshd/actions/runs/48317826787）：兩個 job 都成功。本機環境：Windows 11、go1.27.4、非系統管理員；另用 docker `golang:1.26`（Linux）跑過一次乾淨副本。
+
+總結：**AC-1～AC-9 全部通過**。這輪共發現 1 個產品問題（BUG-1，已修）和 1 個 CI 量測問題（test cache，已修）。
+
+| AC | 結果 | 驗證內容 |
+|---|---|---|
+| AC-8 | 通過 | 本機 `COVERAGE_MIN=99 bash scripts/coverage.sh -count=1`：總覆蓋率 82.8%，stderr 印出 `coverage 82.8% is below minimum 99%`，exit 1；`scripts/coverage.ps1`（PowerShell）設 99 同樣 exit 1、同樣訊息。`COVERAGE_MIN=50`：印出 `coverage 82.8% meets minimum 50%`，exit 0。`COVERAGE_MIN=80` 加 `-run XXX`（沒有任何測試，覆蓋率 0.0%）：exit 1。兩個 `.html`、`.out` 輸出在不達標時仍然產生（判斷在最後一步）。CI：`ci.yml` 的 job env 兩個平台都是 `COVERAGE_MIN: "80"`；run 48317826787 的 annotation：Linux `coverage 87.3% meets minimum 80%`，Windows `coverage 84.3% meets minimum 80%`。門檻真的會擋：run 48316192731 兩個 job 都因 `coverage 71.8% is below minimum 80%`（Linux）、`67.2%`（Windows）失敗，job 以 exit code 1 結束。README 的 Testing 一節有 `COVERAGE_MIN` 說明 |
+| AC-9 | 通過 | 見下方「AC-9 測試」。測試涵蓋：Stop 返回當下 registry 為空、shell 已被 Kill 且 Wait 已返回、最後一行 `disconnected.` 日誌已寫出；handler 卡住時 Stop 約 0.23 秒返回（stopTimeout 200ms）、回傳 nil、寫出 `Warning: 1 SSH\|Telnet connection(s) did not finish within ...` 與 `server stopped.`；harness 的「Stop 後等 registry 清空」已改成 `assertSessionsGone` 直接斷言 |
+| AC-1～6 | 沒有退步 | 本機 `scripts/coverage.sh` 產出 `coverage.out`、`coverage.html`，`sshd` 77.9%、`cmd/freesshd` `main` 有計入；CI 兩個平台通過，Linux 的 `TestAC7_CannotEscapeViaSymlink`、`TestSymlinkEscape` PASS（沒有略過）；Windows 的 `TestServiceLifecycle (2.92s)`、`TestServiceInstallAutoStart` PASS，service 覆蓋率 77.4%；`gofmt -l .` 沒有輸出；README 有 Testing |
+| AC-7 | 沒有退步 | 本機全部測試（`go test -count=1 ./...`，16 個 package）通過：259 PASS／0 FAIL／5 SKIP（`TestAC6_ExecStdinPassthrough`、`TestAC7_CannotEscapeViaSymlink`、`TestSymlinkEscape`、`TestServiceLifecycle`、`TestServiceInstallAutoStart`，都是環境限制：沒有符號連結或服務管理員權限、Windows 沒有 stdin 傳遞）。原有 204 個測試仍然全部通過。CI Windows 唯一略過的是 `TestAC6_ExecStdinPassthrough`，Linux 沒有略過 |
+
+CI 各平台覆蓋率（run 48317826787，補上 C-5／C-6 之後）：
+
+| package | CI Linux | CI Windows |
+|---|---|---|
+| cmd/freesshd | 88.1 | 79.4 |
+| internal/app | 100.0 | 95.9 |
+| internal/platform | 77.1 | 62.9 |
+| internal/service | 100.0 | 77.4 |
+| internal/sshd | 78.4 | 78.4 |
+| internal/telnetd | 98.2 | 98.6 |
+| **總計** | **87.3** | **84.3** |
+
+（其餘 package 與 D 節相同。）
+
+### AC-9 測試（新增與修改的測試檔）
+
+| 檔案 | 內容 |
+|---|---|
+| `internal/sshd/stop_test.go` | 記憶體內的假 shell（可設定忽略 Kill）和假 Platform。`TestStopWaitsForShellHandlers`：兩個 SSH shell session，Stop 返回後不輪詢就檢查：registry 為 0、兩個 shell 都被 Kill 且 `Wait` 已返回、日誌有 2 行 `alice disconnected.`、沒有 `Warning:`、有 `SSH server stopped.`、客戶端連線都已關閉。`TestStopWithoutConnectionsReturnsAtOnce`。`TestStopWaitsForHandshakeInProgress`（握手到一半的連線也被等）。`TestStopTimesOutWhenHandlerIsStuck`：`SetStopTimeout(200ms)`、shell 忽略 Kill，Stop 在 150ms～1s 之間返回、回傳 nil、日誌有 `Warning: 1 SSH connection(s) did not finish within`、有 `SSH server stopped.`、`Running()` 為 false；之後放開 shell，handler 自己結束，registry 歸零 |
+| `internal/telnetd/stop_test.go` | 同樣四個情境（Telnet 版）：兩個 shell 加一個停在 login 提示的連線共 3 條，Stop 返回後 registry 為 0、兩個假 shell 都 `killed` 且 `waited`、3 行 `disconnected.`；`TestStopAfterRestartStillWaits`（Stop、Start、再 Stop 仍然會等）；卡住的情境用 `testPlatform.stuck` 讓 `stuckProc` 忽略 Kill |
+| `internal/telnetd/telnetd_test.go` | `fakeProc` 加 `waited` 旗標；`testPlatform` 加 `stuck`；fixture 清理改為 Stop 之後直接斷言 registry 為空（移除輪詢等待） |
+| `internal/acceptance/harness_test.go`、`ac10_telnet_test.go` | `waitSessionsGone`（輪詢最多 10 秒）改成 `assertSessionsGone`（Stop 之後直接斷言 registry 為空，不空就 `t.Errorf`） |
+
+穩定性：`go test -count=100 -run TestStop ./internal/sshd ./internal/telnetd` 通過（sshd 30 秒、telnetd 46 秒）；`TestAC10_TelnetUsernameCaseInsensitive` 在 Windows 本機連跑 5 次（`-count=5`）通過，整個 acceptance package `-count=3` 通過（65 秒）。逾時測試只等 200ms，沒有任何測試等 10 秒。
+
+### BUG-1（第 1 輪，已修正）：sshd 的 Stop 沒有等 shell 行程結束（FR-10 / AC-9）
+
+- 重現：`go test -count=1 -run TestStopTimesOutWhenHandlerIsStuck ./internal/sshd`（在 `dfc743a` 上）。
+- 預期：shell 忽略 Kill 時，Stop 約 200ms 後逾時返回並寫出 Warning。實際：Stop 在 533µs 返回，沒有 Warning；日誌是 `SSH alice disconnected.` 然後 `SSH server stopped.`。
+- 原因：`internal/sshd/session.go` 的 `handleSession` 結尾只呼叫 `p.Kill()`，不等行程。`proc.Wait()` 只在 `pump` goroutine 裡，`serve` 的 `wg.Wait()` 不包含它，所以 `conns.Done()` 時 shell 可能還沒被 Wait。真正的 Windows 行程在 Kill 之後 Wait 不會立刻返回，TempDir 清理仍會競爭。telnetd 因為 `runShell` 本來就 `<-exited`，沒有這個問題。
+- 修正：`fdbfa9c`：`startShell` 建立 `waited` channel，`pump` 在 `proc.Wait()` 返回後立刻 close，`handleSession` 在 Kill 之後 `<-waited`。
+- 複測：已修正。同一輪中 developer 指出我的假 shell 本身有缺陷（stdin EOF 時會自己結束，等於沒卡住），我已改成 ignoreKill 時不因 stdin EOF 結束（`9899815`）。之後 4 個 sshd TestStop* 和 telnetd 的 TestStop* 都通過。
+
+### 覆蓋率問題（CI，test cache；已修正）
+
+- 現象：run 48316192731（`9899815`）所有測試都通過，但兩個 job 都因門檻失敗：Linux 71.8%、Windows 67.2%，比上一次（`5d219bd`）的 87.3%／84.1% 掉很多。掉分的是 `sshd` 78.0→61.4、`telnetd` 98.5→60.1、Windows 的 `service` 77.4→40.4。
+- 排除：同一份程式碼（`9899815`）在我的 Windows 本機是 82.8%（sshd 77.9、telnetd 98.6），在 docker 的乾淨 Linux 副本用和 CI 相同的指令是 87.4%（sshd 78.6、telnetd 98.2、service 100、cmd 88.1）。沒有失敗、panic、逾時的測試。CI 上每個測試 binary 自己的覆蓋率（`8a7f3cc` 新增的 package results annotation）與 docker 逐一相同（cmd 34.2、acceptance 70.9、app 26.9、sshd 16.4、telnetd 16.9），表示沒有 binary 的資料遺失。
+- 關鍵線索：CI 上 auth、config、hostkey、jailfs、logging、platform、policy、sessions、web、wildmat 全是 `(cached)`（setup-go 還原了 GOCACHE，每個 run 只要約 1.5 分鐘），docker 乾淨環境全都真的執行；CI 的 config 是 14.3%、docker 是 14.1%，表示 CI 用的是舊原始碼時的 cache。
+- 修正：`4416af2`：`scripts/coverage.sh` 和 `coverage.ps1` 的 `go test` 一律加 `-count=1`（使用者後面傳入的 `-count` 仍可覆蓋）。run 48317826787：annotation 裡沒有任何 `(cached)`，Linux 87.3%、Windows 84.3%，sshd 78.4、telnetd 98.2／98.6、Windows service 77.4，與 `5d219bd` 一致。**這個修正有實證。**
+- **機制未在本機重現（誠實說明）**：developer 的解釋是「`-coverpkg=./...` 下，cache 的結果重放舊原始碼產生的 profile，其中過時的 block（count 0）被算進分母」。我用 docker 的同一個 GOCACHE volume 先跑 `5d219bd`、再跑 `9899815` 嘗試重現，但第二次跑沒有任何 package 被 cache（可能是 `git archive` 檔案時間不同），結果是正常的 87.4%，所以沒有重現成功。結論是：「關掉 test cache 之後 CI 恢復正常」是事實；「具體是 cache 的 profile 哪裡不對」只是合理推測，沒有被獨立證實。
+- 影響：CI 之後每次都完整執行全部測試，會比原本用 cache 時（約 1.5 分鐘）慢；我沒有量測新的總時間，run 48317826787 的測試 binary 本身最長的是 acceptance（Linux 約 17 秒、Windows 約 25 秒），遠低於 30 分鐘的 job timeout。`8a7f3cc` 的 package results annotation 建議保留，之後若再掉分可以直接比對。
+
+### 風險與備註
+
+- Stop 逾時後，還在跑的 handler 會繼續跑完（C-6 設計）。如果在舊 handler 還沒結束時同一個 Server 又 Start，`sync.WaitGroup` 的 Add 和 Wait 理論上有重用競爭（developer 也提到）。目前沒有測試涵蓋「逾時後立刻 Start」，實務上服務停止後不會立刻在同一個 Server 上重啟。
+- `WaitHint`（service）：`service_windows_test.go` 已檢查 StopPending 帶 30000ms，並在 CI Windows 通過；實際 Stop 最壞約 20 秒的情況沒有端到端測試（要真的卡住 handler）。
+- 門檻是各平台各自檢查：Windows 的覆蓋率（84.3%）比 Linux（87.3%）低，且依賴 runner 有系統管理員權限（`TestServiceLifecycle`）。沒有管理員權限時 Windows 會掉到約 82.8%（本機數字），仍高於 80%，但餘裕只有約 3 個百分點。
+
+---
 
 ## D. 覆蓋率與 CI（coverage-requirements AC-1～7）
 
@@ -71,12 +134,12 @@
 
 ### 已知限制與風險
 
-- **`sshd` 與 `telnetd` 的 `Stop()` 會關閉所有連線，但不等待連線處理 goroutine 結束**（例如 shell 的 kill／Wait 與最後一行日誌）。Stop 回傳後仍可能有尾端工作，測試因此要自己等 session registry 清空。lead 決定記錄為已知限制，是否加上有時限的等待由使用者之後決定。（對應 developer 提的 option (b)）
+- ~~**`sshd` 與 `telnetd` 的 `Stop()` 會關閉所有連線，但不等待連線處理 goroutine 結束**（例如 shell 的 kill／Wait 與最後一行日誌）。Stop 回傳後仍可能有尾端工作，測試因此要自己等 session registry 清空。lead 決定記錄為已知限制，是否加上有時限的等待由使用者之後決定。（對應 developer 提的 option (b)）~~ **已解決**（coverage-requirements FR-10，見 E 節）：Stop 現在最多等 10 秒，等到連線 handler 結束；harness 與 telnetd fixture 的「等 registry 清空」權宜作法已移除。
 - Windows 的 service 覆蓋率取決於有沒有系統管理員權限：本機一般使用者只有 38.7%，CI 的 Windows job 是 77.4%。`Install()`／`Uninstall()`／`Start()`／`Stop()` 四個匯出的包裝函式（各一行）沒有被測，因為直接呼叫會動到真正的 `FreeSSHDService`。
 - telnetd 單元測試用的是假 shell，真正的 ConPTY／pty 路徑只由 ac10 驗收測試涵蓋（Windows 與 Linux 都有跑）。
 - Windows 上 `runForeground` 的訊號處理沒有在程序內測試（行程無法對自己送訊號），只有 Linux CI 涵蓋重新載入與停止。
 - `platform` 在 Windows 上只有 62.9%（`LogonUser`、`CreateProcessAsUser`、ConPTY 的錯誤路徑），沒有 Windows 網域帳號的環境無法再往上補。
-- 覆蓋率不設門檻（Q1），所以 CI 不會因為覆蓋率下降而失敗。
+- ~~覆蓋率不設門檻（Q1），所以 CI 不會因為覆蓋率下降而失敗。~~ 已改為 80% 門檻（FR-9，見 E 節）。
 - 符號連結測試在本機一般使用者的 Windows 上仍然略過；真正的覆蓋來自 CI（Linux 與 Windows runner）。
 
 ---
