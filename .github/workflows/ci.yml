@@ -51,6 +51,26 @@ jobs:
             echo "Tests: $(grep -c -- '^--- PASS' test.log || true) passed, $(grep -c -- '^--- SKIP' test.log || true) skipped (top level)"
           } >> "$GITHUB_STEP_SUMMARY"
 
+      # Annotations are readable without signing in (unlike the job log):
+      # report failed tests, skipped tests and the symlink protection tests.
+      - name: test annotations
+        if: ${{ !cancelled() }}
+        run: |
+          test -f test.log || exit 0
+          annotate() { # level title file-with-lines
+            [ -s "$3" ] || return 0
+            msg=$(head -c 3500 "$3" | sed -e 's/%/%25/g' -e 's/\r//g' | awk '{printf "%s%%0A", $0}')
+            echo "::$1 title=$2 ($RUNNER_OS)::$msg"
+          }
+          grep -E -B 30 -- '^\s*--- FAIL|^panic:|^FAIL\s' test.log | grep -v -E '^=== (RUN|PAUSE|CONT)' > fail.txt || true
+          grep -E -- '^\s*--- SKIP' -A 1 test.log > skip.txt || true
+          grep -E -- '^\s*--- (PASS|FAIL|SKIP): .*Symlink' test.log > symlink.txt || true
+          grep -E -- '^\s*--- FAIL|^FAIL\s|^panic:' test.log > failnames.txt || true
+          annotate error "failed test names" failnames.txt
+          annotate error "failed tests" fail.txt
+          annotate notice "skipped tests" skip.txt
+          annotate notice "symlink tests" symlink.txt
+
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
