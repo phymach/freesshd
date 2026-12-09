@@ -20,6 +20,8 @@ jobs:
       # The Windows runner has administrator rights: run the service
       # install/start/stop/uninstall integration test there.
       FREESSHD_SERVICE_TEST: ${{ matrix.os == 'windows-latest' && '1' || '' }}
+      # Each platform checks its own total coverage (scripts/coverage.sh).
+      COVERAGE_MIN: "80"
     steps:
       - uses: actions/checkout@v7
 
@@ -39,10 +41,17 @@ jobs:
       - name: test with coverage
         run: ./scripts/coverage.sh -v -timeout 15m 2>&1 | tee test.log
 
+      # Also when the coverage is below the minimum (or the tests failed).
       - name: coverage summary
+        if: ${{ !cancelled() }}
         run: |
+          test -f test.log || exit 0
+          total=n/a
+          if [ -f coverage.out ]; then total=$(go tool cover -func=coverage.out | tail -n 1 | awk '{print $NF}'); fi
           {
-            echo "### Coverage (${{ matrix.os }}): $(go tool cover -func=coverage.out | tail -n 1 | awk '{print $NF}')"
+            echo "### Coverage (${{ matrix.os }}): $total (minimum: $COVERAGE_MIN%)"
+            echo
+            grep -E -- '^coverage .* is below minimum' test.log | sed 's/^/**FAILED:** /' || true
             echo
             echo '```text'
             sed -n '/^coverage per package:/,/^total:/p' test.log
@@ -73,6 +82,7 @@ jobs:
           grep -E -- '^\s*--- (PASS|FAIL|SKIP): .*Service' test.log > service.txt || true
           annotate notice "service tests" service.txt
           sed -n '/^coverage per package:/,/^total:/p' test.log > coverage.txt
+          grep -E -- '^coverage .* (is below|meets) minimum' test.log >> coverage.txt || true
           annotate notice "coverage" coverage.txt
 
       - uses: actions/upload-artifact@v7

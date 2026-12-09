@@ -51,11 +51,22 @@ Both write `coverage.out` and `coverage.html` to the repository root (not
 committed) and print the coverage per package and in total. Extra arguments
 are passed to `go test`, e.g. `-run TestAC7 -timeout 15m`.
 
+Set `COVERAGE_MIN` to a percentage to enforce a minimum total coverage: when
+the total is below it, the script prints `coverage X% is below minimum Y%` and
+exits with 1 (after writing the outputs above). It is not checked when unset.
+
+```sh
+COVERAGE_MIN=80 scripts/coverage.sh
+$env:COVERAGE_MIN = '80'; scripts\coverage.ps1
+```
+
 CI (`.github/workflows/ci.yml`) runs gofmt, vet, the Windows and Linux builds
 and the coverage script on `ubuntu-latest` and `windows-latest` for every push
 and pull request (the service test is enabled on Windows). The total coverage
 is shown in the job summary and `coverage.out` / `coverage.html` are uploaded
-as artifacts. There is no coverage threshold.
+as artifacts. Both jobs set `COVERAGE_MIN=80`, so each platform fails when its
+own total coverage is below 80%; the job summary shows the total and the
+minimum.
 
 ## Run
 

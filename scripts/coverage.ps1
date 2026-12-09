@@ -5,6 +5,10 @@
 #
 # Produces coverage.out and coverage.html in the repository root and prints the
 # coverage per package and in total.
+#
+# When $env:COVERAGE_MIN is set (a percentage, e.g. 80) and the total coverage
+# is below it, the script prints "coverage X% is below minimum Y%" and exits 1
+# after all the outputs above have been written.
 $ErrorActionPreference = 'Stop'
 Set-Location (Join-Path $PSScriptRoot '..')
 $root = (Get-Location).Path
@@ -58,4 +62,17 @@ foreach ($p in ($tot.Keys | Sort-Object)) {
 
 $func = & go tool cover '-func=coverage.out'
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-$func | Select-Object -Last 1
+$total = $func | Select-Object -Last 1
+$total
+
+if ($env:COVERAGE_MIN) {
+    $inv = [System.Globalization.CultureInfo]::InvariantCulture
+    $pctText = (($total -split '\s+')[-1]).TrimEnd('%')
+    $pct = [double]::Parse($pctText, $inv)
+    $min = [double]::Parse($env:COVERAGE_MIN, $inv)
+    if ($pct -lt $min) {
+        [Console]::Error.WriteLine("coverage $pctText% is below minimum $($env:COVERAGE_MIN)%")
+        exit 1
+    }
+    Write-Output "coverage $pctText% meets minimum $($env:COVERAGE_MIN)%"
+}

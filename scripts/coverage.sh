@@ -8,6 +8,10 @@
 # -coverpkg=./... so that code reached across packages counts; the freesshd
 # binary built by the ac11 tests is instrumented through FREESSHD_COVERDIR and
 # its coverage is merged in.
+#
+# When COVERAGE_MIN is set (a percentage, e.g. 80) and the total coverage is
+# below it, the script prints "coverage X% is below minimum Y%" and exits 1
+# after all the outputs above have been written.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -42,4 +46,14 @@ END {
 	for (p in tot) printf "  %-50s %5.1f%%\n", p, (tot[p] ? 100 * cov[p] / tot[p] : 0)
 }' coverage.out | sort
 
-go tool cover -func=coverage.out | tail -n 1
+total=$(go tool cover -func=coverage.out | tail -n 1)
+echo "$total"
+
+if [ -n "${COVERAGE_MIN:-}" ]; then
+	pct=$(echo "$total" | awk '{sub(/%$/, "", $NF); print $NF}')
+	if awk -v c="$pct" -v m="$COVERAGE_MIN" 'BEGIN { exit !(c + 0 < m + 0) }'; then
+		echo "coverage $pct% is below minimum $COVERAGE_MIN%" >&2
+		exit 1
+	fi
+	echo "coverage $pct% meets minimum $COVERAGE_MIN%"
+fi
