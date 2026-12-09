@@ -49,6 +49,7 @@ func (s *Server) admit(nc net.Conn) {
 	}
 	s.d.Log.Conn(peer, logging.ProtoTelnet, logging.Connecting, 0)
 	id := s.d.Sessions.Add(Protocol, nc.RemoteAddr().String(), func() { nc.Close() })
+	s.conns.Add(1) // before the goroutine: Stop waits for it
 	go s.serve(id, nc, ip)
 }
 
@@ -153,6 +154,8 @@ func readLine(r *reader, w io.Writer, echo bool) (string, error) {
 
 // serve handles one Telnet connection (design §4.7 steps 2-5).
 func (s *Server) serve(id uint64, nc net.Conn, ip string) {
+	// Outermost defer: runs last, after the session removal and the log.
+	defer s.conns.Done()
 	defer s.d.Sessions.Remove(id)
 	cfg := s.d.Cfg()
 	var conn net.Conn = nc

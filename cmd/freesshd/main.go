@@ -46,15 +46,26 @@ FreeSSHDService.ini next to the executable.
 // errUsage marks command line mistakes (exit code 2).
 var errUsage = errors.New("invalid command line")
 
+// stdin is where passwords are read from (a variable so that tests can feed
+// a file instead of the terminal).
+var stdin = os.Stdin
+
 func main() {
-	if err := run(os.Args[1:], os.Stdout, os.Stderr); err != nil {
-		fmt.Fprintln(os.Stderr, "freesshd:", err)
+	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))
+}
+
+// run executes the command line args and returns the process exit code:
+// 0 on success, 2 for command line mistakes (usage is printed), 1 otherwise.
+func run(args []string, stdout, stderr io.Writer) int {
+	if err := dispatch(args, stdout, stderr); err != nil {
+		fmt.Fprintln(stderr, "freesshd:", err)
 		if errors.Is(err, errUsage) {
-			fmt.Fprint(os.Stderr, usage)
-			os.Exit(2)
+			fmt.Fprint(stderr, usage)
+			return 2
 		}
-		os.Exit(1)
+		return 1
 	}
+	return 0
 }
 
 func usageErr(format string, a ...any) error {
@@ -72,7 +83,8 @@ func defaultConfigPath() string {
 	return filepath.Join(filepath.Dir(exe), "FreeSSHDService.ini")
 }
 
-func run(args []string, stdout, stderr io.Writer) error {
+// dispatch parses the global flags and runs the selected command.
+func dispatch(args []string, stdout, stderr io.Writer) error {
 	// Compatibility with the original "-KeyGen" / "/KeyGen" switch.
 	var rest []string
 	keygenCompat := false
@@ -114,7 +126,7 @@ func run(args []string, stdout, stderr io.Writer) error {
 		if err == nil && isSvc {
 			return service.Run(path)
 		}
-		return runForeground(path, stdout)
+		return runForeground(path, stdout, stderr)
 	}
 
 	switch cmd[0] {
@@ -122,7 +134,7 @@ func run(args []string, stdout, stderr io.Writer) error {
 		if len(cmd) != 1 {
 			return usageErr("run takes no arguments")
 		}
-		return runForeground(path, stdout)
+		return runForeground(path, stdout, stderr)
 	case "service":
 		return serviceCmd(path, cmd[1:], stdout)
 	case "keygen":
@@ -148,13 +160,13 @@ func run(args []string, stdout, stderr io.Writer) error {
 
 // ---- run ----
 
-func runForeground(path string, stdout io.Writer) error {
+func runForeground(path string, stdout, stderr io.Writer) error {
 	a, err := app.New(path)
 	if err != nil {
 		return err
 	}
 	if err := a.Start(); err != nil {
-		fmt.Fprintln(os.Stderr, "freesshd: warning:", err)
+		fmt.Fprintln(stderr, "freesshd: warning:", err)
 	}
 	if !a.SSH.Running() && !a.Telnet.Running() && a.Web.Addr() == nil {
 		a.Stop()
@@ -174,7 +186,7 @@ func runForeground(path string, stdout io.Writer) error {
 	for s := range sig {
 		if s == syscall.SIGHUP {
 			if err := a.Reload(); err != nil {
-				fmt.Fprintln(os.Stderr, "freesshd: reload failed:", err)
+				fmt.Fprintln(stderr, "freesshd: reload failed:", err)
 				a.Log.Write("Could not reload configuration: " + err.Error())
 			} else {
 				fmt.Fprintln(stdout, "configuration reloaded")
@@ -447,9 +459,9 @@ func userCmd(path string, args []string, stdout io.Writer) error {
 // readNewPassword reads a password twice from the terminal without echo.
 // When stdin is not a terminal a single line is read (scripting).
 func readNewPassword(stdout io.Writer) (string, error) {
-	fd := int(os.Stdin.Fd())
+	fd := int(stdin.Fd())
 	if !term.IsTerminal(fd) {
-		line, err := bufio.NewReader(os.Stdin).ReadString('\n')
+		line, err := bufio.NewReader(stdin).ReadString('\n')
 		if err != nil && line == "" {
 			return "", fmt.Errorf("read password: %w", err)
 		}

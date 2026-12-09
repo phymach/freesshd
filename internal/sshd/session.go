@@ -60,6 +60,7 @@ type session struct {
 
 	mu      sync.Mutex
 	proc    platform.Process
+	waited  chan struct{} // closed when proc.Wait has returned
 	started bool
 }
 
@@ -73,11 +74,14 @@ func (cs *connState) handleSession(nch ssh.NewChannel) {
 		ss.handleRequest(req)
 	}
 	// The channel or connection is gone: stop a still running process.
+	// Wait for it as well, so that the connection handler (and Server.Stop)
+	// ends only after the process has been waited for.
 	ss.mu.Lock()
-	p := ss.proc
+	p, waited := ss.proc, ss.waited
 	ss.mu.Unlock()
 	if p != nil {
 		p.Kill()
+		<-waited
 	}
 }
 
@@ -199,16 +203,19 @@ func (ss *session) startShell(req *ssh.Request, cmd string) {
 	if errors.Is(err, platform.ErrFellBack) {
 		cs.s.d.Log.Write(fmt.Sprintf("Warning: cannot start process as %s (not running as SYSTEM); using service account.", u.Name))
 	}
+	waited := make(chan struct{})
 	ss.mu.Lock()
 	ss.proc = proc
+	ss.waited = waited
 	ss.mu.Unlock()
 	reply(req, true)
-	go ss.pump(proc)
+	go ss.pump(proc, waited)
 }
 
 // pump copies data between the channel and the process and reports the
-// exit status when the process ends.
-func (ss *session) pump(proc platform.Process) {
+// exit status when the process ends. It closes waited as soon as proc.Wait
+// has returned.
+func (ss *session) pump(proc platform.Process, waited chan<- struct{}) {
 	ch := ss.ch
 	go func() {
 		io.Copy(proc.Stdin(), ch)
@@ -228,6 +235,7 @@ func (ss *session) pump(proc platform.Process) {
 		}()
 	}
 	code, _ := proc.Wait()
+	close(waited)
 	done := make(chan struct{})
 	go func() { wg.Wait(); close(done) }()
 	select {

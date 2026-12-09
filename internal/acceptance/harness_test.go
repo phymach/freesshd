@@ -159,8 +159,22 @@ func (e *env) startSSH() *env {
 	if err := e.srv.Start(); err != nil {
 		e.t.Fatalf("sshd Start: %v", err)
 	}
-	e.t.Cleanup(func() { _ = e.srv.Stop() })
+	srv := e.srv
+	e.t.Cleanup(func() {
+		_ = srv.Stop()
+		e.assertSessionsGone(sshd.Protocol)
+	})
 	return e
+}
+
+// assertSessionsGone checks, right after Stop, that no connection of protocol
+// is registered any more: Stop waits for the connection handlers (coverage
+// FR-10), so the shells have been waited for and nothing writes to the temp dir.
+func (e *env) assertSessionsGone(protocol string) {
+	e.t.Helper()
+	if n := e.reg.Count(protocol); n != 0 {
+		e.t.Errorf("%d %s session(s) still registered after Stop", n, protocol)
+	}
 }
 
 func (e *env) addr() string { return e.srv.Addr().String() }

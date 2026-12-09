@@ -25,7 +25,10 @@ func (e *env) startTelnet() *telnetd.Server {
 	if err := s.Start(); err != nil {
 		e.t.Fatalf("telnetd Start: %v", err)
 	}
-	e.t.Cleanup(func() { _ = s.Stop() })
+	e.t.Cleanup(func() {
+		_ = s.Stop()
+		e.assertSessionsGone(telnetd.Protocol)
+	})
 	return s
 }
 

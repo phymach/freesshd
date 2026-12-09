@@ -203,17 +203,37 @@ func buildCLI(t *testing.T) string {
 	if runtime.GOOS == "windows" {
 		out += ".exe"
 	}
-	cmd := exec.Command(goBin, "build", "-o", out, "github.com/phymach/freesshd/cmd/freesshd")
+	args := []string{"build", "-o", out}
+	if os.Getenv(coverDirEnv) != "" {
+		// scripts/coverage.sh: instrument the binary so that its coverage is
+		// written to $FREESSHD_COVERDIR and merged into coverage.out.
+		args = append(args, "-cover", "-covermode=atomic")
+	}
+	args = append(args, "github.com/phymach/freesshd/cmd/freesshd")
+	cmd := exec.Command(goBin, args...)
 	if b, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("go build cli: %v\n%s", err, b)
 	}
 	return out
 }
 
+// coverDirEnv names the directory that receives the coverage data of the
+// built CLI (set by scripts/coverage.sh and scripts/coverage.ps1).
+const coverDirEnv = "FREESSHD_COVERDIR"
+
+// cliCommand returns a command running the built CLI. When coverage is being
+// collected, GOCOVERDIR points the instrumented binary at FREESSHD_COVERDIR.
+func cliCommand(bin string, args ...string) *exec.Cmd {
+	cmd := exec.Command(bin, args...)
+	if dir := os.Getenv(coverDirEnv); dir != "" {
+		cmd.Env = append(os.Environ(), "GOCOVERDIR="+dir)
+	}
+	return cmd
+}
+
 func runCLI(t *testing.T, bin string, args ...string) (string, error) {
 	t.Helper()
-	cmd := exec.Command(bin, args...)
-	b, err := cmd.CombinedOutput()
+	b, err := cliCommand(bin, args...).CombinedOutput()
 	return string(b), err
 }
 
@@ -309,7 +329,7 @@ func TestFR3_ConfigDefaultsToExeDirectory(t *testing.T) {
 	if err := c.Save(filepath.Join(dir, "FreeSSHDService.ini")); err != nil {
 		t.Fatal(err)
 	}
-	cmd := exec.Command(exe, "user", "list")
+	cmd := cliCommand(exe, "user", "list")
 	cmd.Dir = t.TempDir() // different cwd on purpose
 	out, err := cmd.CombinedOutput()
 	if err != nil || !strings.Contains(string(out), "zed") {

@@ -63,9 +63,9 @@ type Peer struct {
 // Logger writes log lines. Zero-value optional fields get defaults.
 type Logger struct {
 	Cfg      func() *config.Config
-	Now      func() time.Time               // default time.Now
+	Now      func() time.Time                // default time.Now
 	Resolve  func(ip string) (string, error) // default reverse DNS
-	Fallback func(msg string)               // default platform EventLog
+	Fallback func(msg string)                // default platform EventLog
 
 	mu sync.Mutex
 }
