@@ -58,7 +58,10 @@ func (h *handler) Execute(args []string, r <-chan svc.ChangeRequest, s chan<- sv
 	return false, 0
 }
 
-// Run runs the service control loop until the service is stopped.
+// Run runs the service control loop until the service is stopped. The
+// service is installed as an own-process service, for which the service
+// manager ignores the name passed here, so a test service with another name
+// runs the same code.
 func Run(configPath string) error {
 	return svc.Run(Name, &handler{configPath: configPath})
 }
@@ -70,7 +73,14 @@ func Install(configPath string, auto bool) error {
 	if err != nil {
 		return err
 	}
-	exe, err = filepath.Abs(exe)
+	return install(Name, exe, configPath, auto)
+}
+
+// install registers the service name running exe. The name and the
+// executable are parameters so that tests can install a uniquely named copy
+// of a freshly built binary instead of FreeSSHDService.
+func install(name, exe, configPath string, auto bool) error {
+	exe, err := filepath.Abs(exe)
 	if err != nil {
 		return err
 	}
@@ -83,16 +93,16 @@ func Install(configPath string, auto bool) error {
 		return err
 	}
 	defer m.Disconnect()
-	if s, err := m.OpenService(Name); err == nil {
+	if s, err := m.OpenService(name); err == nil {
 		s.Close()
-		return fmt.Errorf("service %s already exists", Name)
+		return fmt.Errorf("service %s already exists", name)
 	}
 	start := uint32(mgr.StartManual)
 	if auto {
 		start = mgr.StartAutomatic
 	}
-	s, err := m.CreateService(Name, exe, mgr.Config{
-		DisplayName: Name,
+	s, err := m.CreateService(name, exe, mgr.Config{
+		DisplayName: name,
 		Description: "freeSSHd SSH/Telnet server (Go port)",
 		StartType:   start,
 	}, "-config", absCfg)
@@ -100,7 +110,7 @@ func Install(configPath string, auto bool) error {
 		return err
 	}
 	defer s.Close()
-	if err := eventlog.InstallAsEventCreate(Name, eventlog.Error|eventlog.Warning|eventlog.Info); err != nil {
+	if err := eventlog.InstallAsEventCreate(name, eventlog.Error|eventlog.Warning|eventlog.Info); err != nil {
 		// an already registered source is fine
 		if !errors.Is(err, windows.ERROR_ALREADY_EXISTS) && !strings.Contains(err.Error(), "exists") {
 			_ = s.Delete()
@@ -111,50 +121,56 @@ func Install(configPath string, auto bool) error {
 }
 
 // Uninstall stops (if needed) and removes the service and its event source.
-func Uninstall() error {
+func Uninstall() error { return uninstall(Name) }
+
+func uninstall(name string) error {
 	m, err := mgr.Connect()
 	if err != nil {
 		return err
 	}
 	defer m.Disconnect()
-	s, err := m.OpenService(Name)
+	s, err := m.OpenService(name)
 	if err != nil {
-		return fmt.Errorf("service %s is not installed: %w", Name, err)
+		return fmt.Errorf("service %s is not installed: %w", name, err)
 	}
 	defer s.Close()
 	_, _ = s.Control(svc.Stop)
 	if err := s.Delete(); err != nil {
 		return err
 	}
-	_ = eventlog.Remove(Name)
+	_ = eventlog.Remove(name)
 	return nil
 }
 
 // Start asks the service manager to start the service.
-func Start() error {
+func Start() error { return start(Name) }
+
+func start(name string) error {
 	m, err := mgr.Connect()
 	if err != nil {
 		return err
 	}
 	defer m.Disconnect()
-	s, err := m.OpenService(Name)
+	s, err := m.OpenService(name)
 	if err != nil {
-		return fmt.Errorf("service %s is not installed: %w", Name, err)
+		return fmt.Errorf("service %s is not installed: %w", name, err)
 	}
 	defer s.Close()
 	return s.Start()
 }
 
 // Stop asks the service manager to stop the service and waits up to 30s.
-func Stop() error {
+func Stop() error { return stop(Name) }
+
+func stop(name string) error {
 	m, err := mgr.Connect()
 	if err != nil {
 		return err
 	}
 	defer m.Disconnect()
-	s, err := m.OpenService(Name)
+	s, err := m.OpenService(name)
 	if err != nil {
-		return fmt.Errorf("service %s is not installed: %w", Name, err)
+		return fmt.Errorf("service %s is not installed: %w", name, err)
 	}
 	defer s.Close()
 	st, err := s.Control(svc.Stop)
