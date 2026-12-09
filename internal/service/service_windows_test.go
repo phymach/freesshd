@@ -200,8 +200,8 @@ func TestExecuteStartInterrogateReloadStop(t *testing.T) {
 	req <- svc.ChangeRequest{Cmd: svc.Pause, CurrentStatus: cur}
 
 	req <- svc.ChangeRequest{Cmd: svc.Stop, CurrentStatus: cur}
-	if got := nextStatus(t, st); got.State != svc.StopPending {
-		t.Errorf("stop answered with %v, want StopPending", got.State)
+	if got := nextStatus(t, st); got.State != svc.StopPending || got.WaitHint != 30000 {
+		t.Errorf("stop answered with %v (wait hint %d), want StopPending (wait hint 30000)", got.State, got.WaitHint)
 	}
 	if r := waitResult(t, res); r.svcSpecific || r.exit != 0 {
 		t.Errorf("Execute returned %+v, want clean exit", r)
@@ -213,8 +213,8 @@ func TestExecuteShutdownStopsToo(t *testing.T) {
 	nextStatus(t, st)
 	nextStatus(t, st)
 	req <- svc.ChangeRequest{Cmd: svc.Shutdown}
-	if got := nextStatus(t, st); got.State != svc.StopPending {
-		t.Errorf("shutdown answered with %v", got.State)
+	if got := nextStatus(t, st); got.State != svc.StopPending || got.WaitHint != 30000 {
+		t.Errorf("shutdown answered with %v (wait hint %d), want StopPending (wait hint 30000)", got.State, got.WaitHint)
 	}
 	if r := waitResult(t, res); r.exit != 0 {
 		t.Errorf("exit = %d", r.exit)

@@ -25,6 +25,11 @@ var ErrUnsupported = platform.ErrUnsupported
 // IsService reports whether the process runs as a Windows service.
 func IsService() (bool, error) { return svc.IsWindowsService() }
 
+// stopWaitHint is the StopPending wait hint in milliseconds: app.Stop stops
+// SSH and Telnet, each waiting up to 10 seconds for its connections, then the
+// web server.
+const stopWaitHint = 30000
+
 type handler struct {
 	configPath string
 }
@@ -44,7 +49,7 @@ func (h *handler) Execute(args []string, r <-chan svc.ChangeRequest, s chan<- sv
 		case svc.Interrogate:
 			s <- c.CurrentStatus
 		case svc.Stop, svc.Shutdown:
-			s <- svc.Status{State: svc.StopPending}
+			s <- svc.Status{State: svc.StopPending, WaitHint: stopWaitHint}
 			a.Stop()
 			return false, 0
 		case svc.ParamChange:

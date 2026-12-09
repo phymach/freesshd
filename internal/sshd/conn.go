@@ -45,6 +45,7 @@ func (s *Server) admit(nc net.Conn) {
 	}
 	s.d.Log.Conn(peer, logging.ProtoSSH, logging.Connecting, 0)
 	id := s.d.Sessions.Add(Protocol, nc.RemoteAddr().String(), func() { nc.Close() })
+	s.conns.Add(1) // before the goroutine: Stop waits for it
 	go s.serve(id, nc, ip)
 }
 
@@ -85,6 +86,8 @@ func (cs *connState) apply(r policy.Result, svc logging.Service) {
 
 // serve runs the SSH handshake and dispatches channels (design §4.1 5-8).
 func (s *Server) serve(id uint64, nc net.Conn, ip string) {
+	// Outermost defer: runs last, after the session removal and the log.
+	defer s.conns.Done()
 	defer s.d.Sessions.Remove(id)
 	cfg := s.d.Cfg()
 	var conn net.Conn = nc

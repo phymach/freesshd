@@ -4,6 +4,7 @@ package telnetd
 
 import (
 	"errors"
+	"fmt"
 	"net"
 	"strconv"
 	"sync"
@@ -36,7 +37,13 @@ type Server struct {
 	mu      sync.Mutex
 	ln      net.Listener
 	done    chan struct{}
+
+	conns sync.WaitGroup // one count per serve goroutine
 }
+
+// stopTimeout bounds how long Stop waits for the connection handlers to
+// finish (tests shorten it, see export_test.go).
+var stopTimeout = 10 * time.Second
 
 // New creates a stopped server.
 func New(d Deps) *Server { return &Server{d: d} }
@@ -95,8 +102,28 @@ func (s *Server) Stop() error {
 	err := ln.Close()
 	<-done
 	s.d.Sessions.CloseAll(Protocol)
+	s.waitConns()
 	s.d.Log.Write("Telnet server stopped.")
 	return err
+}
+
+// waitConns waits until every serve goroutine has returned (its session is
+// removed from the registry and its shell has been waited for), at most
+// stopTimeout. Handlers still running after that keep running to the end.
+func (s *Server) waitConns() {
+	ch := make(chan struct{})
+	go func() {
+		s.conns.Wait()
+		close(ch)
+	}()
+	timer := time.NewTimer(stopTimeout)
+	defer timer.Stop()
+	select {
+	case <-ch:
+	case <-timer.C:
+		s.d.Log.Write(fmt.Sprintf("Warning: %d Telnet connection(s) did not finish within %d seconds.",
+			s.d.Sessions.Count(Protocol), int(stopTimeout/time.Second)))
+	}
 }
 
 func (s *Server) acceptLoop(ln net.Listener, done chan struct{}) {
