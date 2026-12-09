@@ -122,6 +122,11 @@ func TestAC7_UploadDownloadListRenameDelete(t *testing.T) {
 func TestAC7_ActionLogs(t *testing.T) {
 	e, sc := sftpEnv(t)
 	root := e.homeDir
+	// the server logs the resolved root (jailfs uses EvalSymlinks), which
+	// differs from TempDir when TEMP is a short 8.3 path (GitHub runner)
+	if r, err := filepath.EvalSymlinks(root); err == nil {
+		root = r
+	}
 	f, _ := sc.Create("/a.txt")
 	f.Write([]byte("x"))
 	f.Close()

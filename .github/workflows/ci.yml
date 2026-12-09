@@ -70,6 +70,8 @@ jobs:
           annotate error "failed tests" fail.txt
           annotate notice "skipped tests" skip.txt
           annotate notice "symlink tests" symlink.txt
+          sed -n '/^coverage per package:/,/^total:/p' test.log > coverage.txt
+          annotate notice "coverage" coverage.txt
 
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
