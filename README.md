@@ -49,7 +49,9 @@ scripts\coverage.ps1 [go test flags]    # PowerShell
 
 Both write `coverage.out` and `coverage.html` to the repository root (not
 committed) and print the coverage per package and in total. Extra arguments
-are passed to `go test`, e.g. `-run TestAC7 -timeout 15m`.
+are passed to `go test`, e.g. `-run TestAC7 -timeout 15m`. The scripts run
+the tests with `-count=1`: a cached result would replay a coverage profile of
+older sources and understate the coverage of the packages changed since.
 
 Set `COVERAGE_MIN` to a percentage to enforce a minimum total coverage: when
 the total is below it, the script prints `coverage X% is below minimum Y%` and

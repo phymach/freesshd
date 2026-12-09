@@ -19,7 +19,10 @@ foreach ($p in '.cover', 'coverage.out', 'coverage.html') {
 New-Item -ItemType Directory -Force (Join-Path $root '.cover/cmd') | Out-Null
 $env:FREESSHD_COVERDIR = Join-Path $root '.cover/cmd'
 
-& go test ./... '-coverpkg=./...' '-covermode=atomic' '-coverprofile=.cover/unit.out' @args
+# -count=1: never use cached test results. With -coverpkg=./... a cached
+# result replays a profile recorded against older sources, whose stale blocks
+# (count 0) then lower the coverage of the packages that changed since.
+& go test ./... '-count=1' '-coverpkg=./...' '-covermode=atomic' '-coverprofile=.cover/unit.out' @args
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 # No data (e.g. -short skips the CLI tests) is not an error.

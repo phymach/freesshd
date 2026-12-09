@@ -19,7 +19,10 @@ rm -rf .cover coverage.out coverage.html
 mkdir -p .cover/cmd
 export FREESSHD_COVERDIR="$PWD/.cover/cmd"
 
-go test ./... -coverpkg=./... -covermode=atomic -coverprofile=.cover/unit.out "$@"
+# -count=1: never use cached test results. With -coverpkg=./... a cached
+# result replays a profile recorded against older sources, whose stale blocks
+# (count 0) then lower the coverage of the packages that changed since.
+go test ./... -count=1 -coverpkg=./... -covermode=atomic -coverprofile=.cover/unit.out "$@"
 
 # No data (e.g. -short skips the CLI tests) is not an error.
 go tool covdata textfmt -i=.cover/cmd -o=.cover/cmd.out 2>/dev/null || true
