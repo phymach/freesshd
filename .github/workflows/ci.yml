@@ -1,0 +1,62 @@
+name: ci
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    env:
+      # The Windows runner has administrator rights: run the service
+      # install/start/stop/uninstall integration test there.
+      FREESSHD_SERVICE_TEST: ${{ matrix.os == 'windows-latest' && '1' || '' }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+
+      - name: gofmt
+        run: test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
+
+      - name: vet
+        run: go vet ./...
+
+      - name: build (windows and linux)
+        run: GOOS=windows go build ./... && GOOS=linux go build ./...
+
+      - name: test with coverage
+        run: ./scripts/coverage.sh -v -timeout 15m 2>&1 | tee test.log
+
+      - name: coverage summary
+        run: |
+          {
+            echo "### Coverage (${{ matrix.os }}): $(go tool cover -func=coverage.out | tail -n 1 | awk '{print $NF}')"
+            echo
+            echo '```text'
+            sed -n '/^coverage per package:/,/^total:/p' test.log
+            echo '```'
+            echo
+            echo "Tests: $(grep -c -- '^--- PASS' test.log || true) passed, $(grep -c -- '^--- SKIP' test.log || true) skipped (top level)"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: coverage-${{ matrix.os }}
+          path: |
+            coverage.out
+            coverage.html
+            test.log
+          if-no-files-found: warn

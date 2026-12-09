@@ -17,6 +17,46 @@ go vet ./...
 go test ./...                                    # add -short to skip the slow tests
 ```
 
+## Testing
+
+Tests are in three layers:
+
+- Unit tests next to the code (`internal/<package>/*_test.go`,
+  `cmd/freesshd/main_test.go`). Platform specific behaviour is tested against
+  `platform.Fake`; no real shell or Windows account is needed.
+- Acceptance tests in `internal/acceptance` (one file per acceptance criterion
+  of [docs/requirements.md](docs/requirements.md)). They start the real SSH,
+  Telnet and web servers on port 0 and talk to them as clients; the ac11 tests
+  build `cmd/freesshd` and run the binary.
+- The Windows service integration test (`internal/service`), which installs,
+  starts, stops and removes a uniquely named test service. It needs
+  administrator rights and only runs when `FREESSHD_SERVICE_TEST=1`; otherwise
+  it is skipped.
+
+```sh
+go test ./...                       # everything (-short skips the slow tests)
+go test ./internal/sshd -run TestX  # one package / test
+FREESSHD_SERVICE_TEST=1 go test ./internal/service   # as administrator, Windows
+```
+
+Coverage (unit and acceptance tests with `-coverpkg=./...`, plus the coverage
+of the `freesshd` binary run by the ac11 tests):
+
+```sh
+scripts/coverage.sh [go test flags]     # bash: Linux, macOS, Git Bash
+scripts\coverage.ps1 [go test flags]    # PowerShell
+```
+
+Both write `coverage.out` and `coverage.html` to the repository root (not
+committed) and print the coverage per package and in total. Extra arguments
+are passed to `go test`, e.g. `-run TestAC7 -timeout 15m`.
+
+CI (`.github/workflows/ci.yml`) runs gofmt, vet, the Windows and Linux builds
+and the coverage script on `ubuntu-latest` and `windows-latest` for every push
+and pull request (the service test is enabled on Windows). The total coverage
+is shown in the job summary and `coverage.out` / `coverage.html` are uploaded
+as artifacts. There is no coverage threshold.
+
 ## Run
 
 ```text
