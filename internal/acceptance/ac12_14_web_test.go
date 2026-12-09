@@ -136,7 +136,7 @@ func (w *webEnv) do(method, path string, body any, o reqOpt) resp {
 	return resp{res.StatusCode, res.Header, b}
 }
 
-func (w *webEnv) get(path string) resp  { return w.do("GET", path, nil, reqOpt{}) }
+func (w *webEnv) get(path string) resp { return w.do("GET", path, nil, reqOpt{}) }
 func (w *webEnv) post(path string, body any) resp {
 	return w.do("POST", path, body, reqOpt{csrf: true})
 }
@@ -396,13 +396,13 @@ func TestAC13_InvalidPortRejected(t *testing.T) {
 	before, _ := os.ReadFile(w.iniPath)
 	snapshot := w.a.Store.Get()
 	for name, mut := range map[string]func(c *config.Config){
-		"ssh port 70000":  func(c *config.Config) { c.SSH.ListenPort = 70000 },
-		"ssh port -1":     func(c *config.Config) { c.SSH.ListenPort = -1 },
-		"telnet 65536":    func(c *config.Config) { c.Telnet.ListenPort = 65536 },
-		"web port 99999":  func(c *config.Config) { c.Web.WebListenPort = 99999 },
+		"ssh port 70000":   func(c *config.Config) { c.SSH.ListenPort = 70000 },
+		"ssh port -1":      func(c *config.Config) { c.SSH.ListenPort = -1 },
+		"telnet 65536":     func(c *config.Config) { c.Telnet.ListenPort = 65536 },
+		"web port 99999":   func(c *config.Config) { c.Web.WebListenPort = 99999 },
 		"negative timeout": func(c *config.Config) { c.SSH.Timeout = -5 },
-		"bad cipher":      func(c *config.Config) { c.SSH.Ciphers = 99 },
-		"bad listen addr": func(c *config.Config) { c.SSH.ListenAddress = "999.1.1.1" },
+		"bad cipher":       func(c *config.Config) { c.SSH.Ciphers = 99 },
+		"bad listen addr":  func(c *config.Config) { c.SSH.ListenAddress = "999.1.1.1" },
 	} {
 		c := getCfg(t, w)
 		mut(c)

@@ -73,20 +73,20 @@ func TestNFR1_PackageRulesAndBuildTags(t *testing.T) {
 	const mod = "github.com/phymach/freesshd/internal/"
 	leaf := map[string]bool{"config": true, "wildmat": true, "sessions": true, "hostkey": true, "jailfs": true}
 	allowed := map[string][]string{
-		"config":    {},
-		"wildmat":   {},
-		"sessions":  {},
-		"hostkey":   {},
-		"jailfs":    {},
-		"platform":  {},
-		"policy":    {"config", "wildmat"},
-		"logging":   {"config", "platform"},
-		"auth":      {"config", "platform"},
-		"service":   {"app", "config", "platform"},
-		"sshd":      {"config", "policy", "auth", "logging", "sessions", "hostkey", "jailfs", "platform"},
-		"telnetd":   {"config", "policy", "auth", "logging", "sessions", "platform"},
-		"web":       {"config", "sessions", "hostkey", "logging"},
-		"app":       {"config", "logging", "sessions", "platform", "sshd", "telnetd", "web", "auth", "hostkey"},
+		"config":   {},
+		"wildmat":  {},
+		"sessions": {},
+		"hostkey":  {},
+		"jailfs":   {},
+		"platform": {},
+		"policy":   {"config", "wildmat"},
+		"logging":  {"config", "platform"},
+		"auth":     {"config", "platform"},
+		"service":  {"app", "config", "platform"},
+		"sshd":     {"config", "policy", "auth", "logging", "sessions", "hostkey", "jailfs", "platform"},
+		"telnetd":  {"config", "policy", "auth", "logging", "sessions", "platform"},
+		"web":      {"config", "sessions", "hostkey", "logging"},
+		"app":      {"config", "logging", "sessions", "platform", "sshd", "telnetd", "web", "auth", "hostkey"},
 	}
 	entries, err := os.ReadDir(root)
 	if err != nil {
