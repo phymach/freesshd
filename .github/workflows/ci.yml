@@ -1,0 +1,98 @@
+name: ci
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    env:
+      # The Windows runner has administrator rights: run the service
+      # install/start/stop/uninstall integration test there.
+      FREESSHD_SERVICE_TEST: ${{ matrix.os == 'windows-latest' && '1' || '' }}
+      # Each platform checks its own total coverage (scripts/coverage.sh).
+      COVERAGE_MIN: "80"
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+
+      - name: gofmt
+        run: test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
+
+      - name: vet
+        run: go vet ./...
+
+      - name: build (windows and linux)
+        run: GOOS=windows go build ./... && GOOS=linux go build ./...
+
+      - name: test with coverage
+        run: ./scripts/coverage.sh -v -timeout 15m 2>&1 | tee test.log
+
+      # Also when the coverage is below the minimum (or the tests failed).
+      - name: coverage summary
+        if: ${{ !cancelled() }}
+        run: |
+          test -f test.log || exit 0
+          total=n/a
+          if [ -f coverage.out ]; then total=$(go tool cover -func=coverage.out | tail -n 1 | awk '{print $NF}'); fi
+          {
+            echo "### Coverage (${{ matrix.os }}): $total (minimum: $COVERAGE_MIN%)"
+            echo
+            grep -E -- '^coverage .* is below minimum' test.log | sed 's/^/**FAILED:** /' || true
+            echo
+            echo '```text'
+            sed -n '/^coverage per package:/,/^total:/p' test.log
+            echo '```'
+            echo
+            echo "Tests: $(grep -c -- '^--- PASS' test.log || true) passed, $(grep -c -- '^--- SKIP' test.log || true) skipped (top level)"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # Annotations are readable without signing in (unlike the job log):
+      # report failed tests, skipped tests and the symlink protection tests.
+      - name: test annotations
+        if: ${{ !cancelled() }}
+        run: |
+          test -f test.log || exit 0
+          annotate() { # level title file-with-lines
+            [ -s "$3" ] || return 0
+            msg=$(head -c 3500 "$3" | sed -e 's/%/%25/g' -e 's/\r//g' | awk '{printf "%s%%0A", $0}')
+            echo "::$1 title=$2 ($RUNNER_OS)::$msg"
+          }
+          grep -E -B 30 -- '^\s*--- FAIL|^panic:|^FAIL\s' test.log | grep -v -E '^=== (RUN|PAUSE|CONT)' > fail.txt || true
+          grep -h -B 1 -E -- '^\s*--- SKIP' test.log | grep -v -E '^\s*--- (PASS|FAIL)|^--$' > skip.txt || true
+          grep -E -- '^\s*--- (PASS|FAIL|SKIP): .*Symlink' test.log > symlink.txt || true
+          grep -E -- '^\s*--- FAIL|^FAIL\s|^panic:' test.log > failnames.txt || true
+          annotate error "failed test names" failnames.txt
+          annotate error "failed tests" fail.txt
+          annotate notice "skipped tests" skip.txt
+          annotate notice "symlink tests" symlink.txt
+          grep -E -- '^\s*--- (PASS|FAIL|SKIP): .*Service' test.log > service.txt || true
+          annotate notice "service tests" service.txt
+          grep -E -- '^(ok|FAIL|\?)\s+github\.com/' test.log > packages.txt || true
+          annotate notice "package results" packages.txt
+          sed -n '/^coverage per package:/,/^total:/p' test.log > coverage.txt
+          grep -E -- '^coverage .* (is below|meets) minimum' test.log >> coverage.txt || true
+          annotate notice "coverage" coverage.txt
+
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: coverage-${{ matrix.os }}
+          path: |
+            coverage.out
+            coverage.html
+            test.log
+          if-no-files-found: warn

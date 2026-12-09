@@ -1,0 +1,21 @@
+* { box-sizing: border-box; }
+body { margin: 0; font: 14px/1.4 "Segoe UI", system-ui, sans-serif; color: #222; background: #f4f5f7; }
+header { display: flex; align-items: center; gap: 1em; padding: 0.5em 1em; background: #2b3a4a; color: #fff; }
+header h1 { margin: 0; font-size: 1.2em; }
+#msg { font-size: 0.9em; }
+#msg.error { color: #ffb4b4; }
+#layout { display: flex; min-height: calc(100vh - 3em); }
+#tabs { display: flex; flex-direction: column; width: 12em; background: #e3e6ea; padding: 0.5em 0; }
+#tabs button { border: 0; background: none; text-align: left; padding: 0.5em 1em; cursor: pointer; font: inherit; }
+#tabs button.active { background: #fff; font-weight: 600; }
+main { flex: 1; padding: 1em 2em; background: #fff; }
+h2 { margin-top: 0; }
+label { display: block; margin: 0.4em 0; }
+label span { display: inline-block; width: 16em; }
+input[type=text], input[type=number], input[type=password], select, textarea { font: inherit; padding: 0.2em 0.4em; min-width: 16em; }
+textarea { width: 30em; height: 10em; }
+table { border-collapse: collapse; margin: 0.5em 0; }
+th, td { border: 1px solid #ccc; padding: 0.3em 0.6em; text-align: left; }
+button.primary { margin-top: 1em; }
+.running { color: #187a2e; font-weight: 600; }
+.stopped { color: #a33; font-weight: 600; }
