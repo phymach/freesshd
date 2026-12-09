@@ -1,9 +1,85 @@
 # 測試報告：freeSSHd Go 版移植與 C++ 清理
 
-本報告分三部分：(A) 清理驗收（cleanup-requirements AC-1～7）；(B) Go 版第 2 輪（BUG-1 複測，requirements AC-1～15）；(C) Go 版第 1 輪。
+本報告分四部分：(D) 覆蓋率與 CI（coverage-requirements AC-1～7）；(A) 清理驗收（cleanup-requirements AC-1～7）；(B) Go 版第 2 輪（BUG-1 複測，requirements AC-1～15）；(C) Go 版第 1 輪。
 注意：A 之外各節中的檔案路徑，在攤平（cleanup FR-8）之前是 `go/...`，現在一律是 repo 根目錄的相對路徑。
 
 環境：Windows 11、go1.27.4（`C:\Users\PHYMACH\sdk\go\bin\go.exe`，`GOTOOLCHAIN=local`）、分支 `feat/go-port`（commit 077102c 加未提交的測試修正）、go.mod 為 go 1.26.0。
+
+## D. 覆蓋率與 CI（coverage-requirements AC-1～7）
+
+分支 `test/coverage-ci`（從 `chore/remove-legacy-cpp` 分出），驗收的 commit：`d34e4c7`（CI run 48309464022，兩個 job 都成功：https://github.com/phymach/freesshd/actions/runs/48309464022）。本機環境：Windows 11、go1.27.4、**非系統管理員**。
+
+總結：**AC-1～AC-7 全部通過**。沒有發現產品程式碼的 bug（補測試過程中沒有要求 developer 修產品行為）。補測試時發現並修掉的都是測試本身的問題，見「過程中的問題」。
+
+| AC | 結果 | 驗證內容 |
+|---|---|---|
+| AC-1 | 通過 | 本機執行 `bash scripts/coverage.sh -count=1 -timeout 15m`：產出 `coverage.out`、`coverage.html`（兩者都被 `.gitignore` 忽略，`git status` 乾淨），印出每個 package 的覆蓋率與 `total: (statements) 82.7%`；`internal/sshd` 為 77.5%（> 0，表示驗收測試有計入） |
+| AC-2 | 通過 | 合併後的 `go tool cover -func=coverage.out` 中，`cmd/freesshd/main.go` 的 `main` 為 100%（只有 ac11 建置的執行檔會跑到 `main`），`run` 100%、`dispatch` 95.6%；在 CI 上 Linux 為 88.1%、Windows 為 79.4% |
+| AC-3 | 通過 | telnetd、service、cmd/freesshd 都有測試檔（見下方）；補測試前後覆蓋率表見下；最低 3 個 package（service、cmd/freesshd、app）加上 telnetd 都達到 70% 以上（service 的 Windows 數字需要系統管理員，見下方說明） |
+| AC-4 | 通過（以 CI 為準） | 本機不是系統管理員，沒有設 `FREESSHD_SERVICE_TEST` 時 `TestServiceLifecycle`、`TestInstallAutoStart` 為 SKIP（已實測）。CI Windows job 設 `FREESSHD_SERVICE_TEST=1` 且 runner 是系統管理員：service package 覆蓋率從 0.0% 升到 77.4%（本機無權限時是 38.7%，差的部分只有 install／start／stop／uninstall 實際呼叫服務管理員的路徑），Windows 上唯一的略過是 `TestAC6_ExecStdinPassthrough`，所以這兩個服務測試沒有被略過、通過了；測試最後會確認服務已不存在、第二次 uninstall 會失敗，`t.Cleanup` 也會保證移除 |
+| AC-5 | 通過 | run 48309464022：ubuntu-latest 與 windows-latest 都成功。Linux annotation：`--- PASS: TestAC7_CannotEscapeViaSymlink (0.03s)`、`--- PASS: TestSymlinkEscape (0.00s)`，Linux 沒有任何略過的測試；job summary 顯示 `Coverage (ubuntu-latest): 87.3%`、`Coverage (windows-latest): 84.1%`（我讀的是 run 頁面的 annotations，因為 API 額度用完） |
+| AC-6 | 通過 | `README.md` 有 `## Testing`（測試分層、執行指令、覆蓋率腳本、`FREESSHD_SERVICE_TEST`、CI 說明）；`gofmt -l .` 沒有輸出；CI 也有 gofmt 步驟 |
+| AC-7 | 通過 | 原有測試：本機 Windows 非系統管理員，原有 12 個 package 加 app 原有 2 個測試共 204 個 PASS／0 FAIL／3 SKIP（`TestAC6_ExecStdinPassthrough`、`TestAC7_CannotEscapeViaSymlink`、`TestSymlinkEscape`，與基準相同；符號連結測試在本機因沒有建立符號連結的權限而略過，在 CI 上 Linux 和 Windows 都實際執行並通過）。CI 兩個平台全部通過 |
+
+### 補測試前後的覆蓋率（statements）
+
+補測試前：developer 在 `8b5b0a1` 的 Windows 本機量測（`scripts/coverage.sh`），以及 CI 第一次成功的 run 48308983657（`80b83b9`，補測試前）。補測試後：我在 `d34e4c7` 的 Windows 本機量測（非系統管理員），以及 CI run 48309464022。
+
+| package | 前：本機 Win | 後：本機 Win | 前：CI Linux | 後：CI Linux | 前：CI Win | 後：CI Win |
+|---|---|---|---|---|---|---|
+| cmd/freesshd | 47.7 | **79.4** | 48.1 | **88.1** | 48.1 | **79.4** |
+| internal/app | 68.5 | **95.9** | 68.5 | **100.0** | 68.5 | **95.9** |
+| internal/auth | 85.4 | 85.4 | 85.4 | 85.4 | 85.4 | 85.4 |
+| internal/config | 94.1 | 94.4 | 94.4 | 94.6 | 94.1 | 94.4 |
+| internal/hostkey | 78.3 | 81.7 | 78.3 | 81.7 | 78.3 | 81.7 |
+| internal/jailfs | 82.4 | 82.4 | 84.3 | 84.3 | 86.3 | 86.3 |
+| internal/logging | 86.4 | 86.4 | 87.7 | 87.7 | 86.4 | 86.4 |
+| internal/platform | 62.4 | 62.9 | 78.0 | 78.0 | 61.2 | 62.9 |
+| internal/policy | 100 | 100 | 100 | 100 | 100 | 100 |
+| internal/service | 0.0 | 38.7（無管理員權限） | 0.0 | **100.0**（只有 service_other.go） | 0.0 | **77.4** |
+| internal/sessions | 98.2 | 98.2 | 98.2 | 98.2 | 98.2 | 98.2 |
+| internal/sshd | 77.4 | 77.5 | 77.9 | 78.0 | 77.9 | 78.0 |
+| internal/telnetd | 68.5 | **98.5** | 67.4 | **98.5** | 68.1 | **98.5** |
+| internal/web | 81.8 | 90.5 | 81.8 | 90.5 | 81.8 | 90.5 |
+| internal/wildmat | 100 | 100 | 100 | 100 | 100 | 100 |
+| **總計** | 73.8 | **82.7** | 77.3 | **87.3** | 73.6 | **84.1** |
+
+說明：
+- 最低 3 個（不含 platform 的 Windows API 包裝）：service、cmd/freesshd、app；lead 另外要求 telnetd 也補到 70% 以上。四個在 CI 上兩個平台都超過 70%。本機沒有系統管理員權限時 service 只有 38.7%，因為 `install`／`start`／`stop`／`uninstall` 需要真的操作服務管理員；它們由 `TestServiceLifecycle` 在 CI 的 Windows job 覆蓋。
+- web、hostkey 的提升是副作用：cmd 的測試呼叫了 `web passwd`、`keygen`。
+- platform 仍然是 62.9%（Windows），多數是 ConPTY、`LogonUser`、`CreateProcessAsUser` 等 Windows API 呼叫，按 FR-4 不要求。Linux 上 78.0%。
+- cmd/freesshd 在 Windows 本機只有 79.4%，Linux CI 為 88.1%：Linux 多了 `main_unix_test.go`，它用對自己送 SIGHUP／SIGTERM 的方式測試 `runForeground` 的重新載入與停止，Windows 行程無法對自己送訊號。Windows 上 `runForeground` 由 ac11 實際執行的二進位檔涵蓋一部分（29.6%）。
+
+### 新增的測試檔
+
+| 檔案 | 內容 |
+|---|---|
+| `internal/telnetd/telnetd_test.go` | 協定層：IAC 解碼（WILL／WONT／DO／DONT、IAC IAC → 0xFF、子協商、NAWS 視窗大小、CR LF／CR NUL）、`iacWriter`、`readLine`（echo、退格、長度上限 256）、`bannerText`（檔案或文字、CRLF）、`remoteIP`、`idleConn`（逾時、有活動就不關、逾時 0 不關）。伺服器：Start／Stop／重啟、port 被占用、錯誤位址、Stop 關閉所有連線（含已登入、shell 被 kill）、登入四種結果（成功、錯誤密碼三次後斷線、未知使用者、僅公鑰使用者、無 Shell 權限、NT 使用者含 token）的提示與日誌、最大連線數、主機限制（拒絕與允許清單）、閒置逾時（提示字元與 shell 中）、shell 工作階段（輸出 0xFF 加倍、輸入 IAC IAC、視窗縮放、shell 結束後關連線並寫日誌、shell 啟動失敗、`ErrFellBack` 警告、工作目錄）、4 個並行連線。用記憶體內的假 shell（`platform.Process` 的測試實作），不需要真的 shell；port 0；最長的測試約 3 秒 |
+| `internal/service/service_test.go`、`service_other_test.go` | `Name`；非 Windows 的每個操作回傳 `ErrUnsupported`、`IsService` 為 false |
+| `internal/service/service_windows_test.go` | `handler.Execute` 以 channel 驅動（StartPending→Running、Interrogate、ParamChange 重新載入成功與失敗並寫日誌、Stop、Shutdown、request channel 關閉、設定檔無效時回傳服務專屬錯誤碼 1）；`Run` 在非服務環境下回傳錯誤；對不存在的服務 start／stop／uninstall 都失敗；install 失敗不留下服務；`TestServiceLifecycle`（需要 `FREESSHD_SERVICE_TEST=1` 與系統管理員：建置、install、重複 install 被拒、start 輪詢到 Running（最多 30 秒）、連到服務確認有 SSH banner、stop 後 port 關閉、再 start、uninstall 後服務消失）；`TestInstallAutoStart`（手動／自動啟動類型） |
+| `cmd/freesshd/main_test.go` | 每個子命令的表格測試：29 個用法錯誤情境（結束碼 2 與用法文字）、`keygen`（ed25519／rsa／ecdsa、插槽、無效大小）、`-KeyGen`（及 `/KeyGen`、大小寫）、`user add/list/del/passwd`（三種驗證方式、重複、大小寫、NT 使用者不能設密碼）、密碼輸入（CRLF、無換行、空白）、`web passwd`（bcrypt 驗證）、`config check`（OK、缺金鑰、損毀金鑰、無效值、缺檔、備註訊息）、`run` 沒有任何伺服器、設定無效、web port 被占用的警告 |
+| `cmd/freesshd/main_unix_test.go` | （非 Windows）`runForeground` 的 SIGHUP 重新載入（成功與失敗）與 SIGTERM 停止；`service` 子命令在非 Windows 上回報不支援 |
+| `internal/app/app_run_test.go` | `LoadConfig`（既有、缺檔建立預設、目錄不存在、路徑是目錄）、`Start`／`Stop`（旗標、第一個錯誤但其他照常啟動）、`StartServer`／`StopServer`、`Reload`（成功、INI 損毀時保留原設定、缺檔）、`Status`（含連線數）、`webAPI` 轉接 |
+
+新增測試共 102 個頂層測試（不含子測試），本機 Windows 非管理員：100 PASS、2 SKIP（兩個服務整合測試）。
+
+### 過程中的問題（都是測試或 CI 本身，不是產品 bug）
+
+- 我的 `telnetd_test.go` 第一版有兩個問題：一個預期值寫錯（退格測試），以及測試結束時 `t.TempDir()` 清理和仍在寫日誌檔的連線 goroutine 競爭（偶發「directory is not empty」，8 個程序同時壓測才重現）。已改成 fixture 清理時等到 session registry 清空；`app_run_test.go` 也用同樣方式處理。修正後 8 個程序並行 ×3 輪沒有再失敗。
+- developer 在 CI 的 Windows runner 上發現兩個既有驗收測試的問題並修正（commit 80b83b9）：`TestAC7_ActionLogs` 因為 runner 的 TEMP 是 8.3 短路徑而比對失敗；`TestAC10_TelnetUsernameCaseInsensitive` 因為 `Stop()` 不等待 shell 結束，TempDir 清理失敗。
+- 我用輪詢 GitHub API 把這台機器的未驗證額度（每小時 60 次）用完了；之後改讀 run 頁面的 annotations，結果和 API 一致。
+
+### 已知限制與風險
+
+- **`sshd` 與 `telnetd` 的 `Stop()` 會關閉所有連線，但不等待連線處理 goroutine 結束**（例如 shell 的 kill／Wait 與最後一行日誌）。Stop 回傳後仍可能有尾端工作，測試因此要自己等 session registry 清空。lead 決定記錄為已知限制，是否加上有時限的等待由使用者之後決定。（對應 developer 提的 option (b)）
+- Windows 的 service 覆蓋率取決於有沒有系統管理員權限：本機一般使用者只有 38.7%，CI 的 Windows job 是 77.4%。`Install()`／`Uninstall()`／`Start()`／`Stop()` 四個匯出的包裝函式（各一行）沒有被測，因為直接呼叫會動到真正的 `FreeSSHDService`。
+- telnetd 單元測試用的是假 shell，真正的 ConPTY／pty 路徑只由 ac10 驗收測試涵蓋（Windows 與 Linux 都有跑）。
+- Windows 上 `runForeground` 的訊號處理沒有在程序內測試（行程無法對自己送訊號），只有 Linux CI 涵蓋重新載入與停止。
+- `platform` 在 Windows 上只有 62.9%（`LogonUser`、`CreateProcessAsUser`、ConPTY 的錯誤路徑），沒有 Windows 網域帳號的環境無法再往上補。
+- 覆蓋率不設門檻（Q1），所以 CI 不會因為覆蓋率下降而失敗。
+- 符號連結測試在本機一般使用者的 Windows 上仍然略過；真正的覆蓋來自 CI（Linux 與 Windows runner）。
+
+---
 
 ## A. 清理驗收（cleanup-requirements AC-1～7）
 
