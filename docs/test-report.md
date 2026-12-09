@@ -7,7 +7,7 @@
 
 ## D. 覆蓋率與 CI（coverage-requirements AC-1～7）
 
-分支 `test/coverage-ci`（從 `chore/remove-legacy-cpp` 分出），驗收的 commit：`d34e4c7`（CI run 48309464022，兩個 job 都成功：https://github.com/phymach/freesshd/actions/runs/48309464022）。本機環境：Windows 11、go1.27.4、**非系統管理員**。
+分支 `test/coverage-ci`（從 `chore/remove-legacy-cpp` 分出），驗收的 commit：`338a057`（分支 head，CI run 48312317543，兩個 job 都成功：https://github.com/phymach/freesshd/actions/runs/48312317543；覆蓋率表與上方的 `d34e4c7` run 48309464022 相同，Windows 的服務測試明列 `PASS TestServiceLifecycle (2.45s)`、`PASS TestServiceInstallAutoStart (0.01s)`）。本機環境：Windows 11、go1.27.4、**非系統管理員**。
 
 總結：**AC-1～AC-7 全部通過**。沒有發現產品程式碼的 bug（補測試過程中沒有要求 developer 修產品行為）。補測試時發現並修掉的都是測試本身的問題，見「過程中的問題」。
 
@@ -16,7 +16,7 @@
 | AC-1 | 通過 | 本機執行 `bash scripts/coverage.sh -count=1 -timeout 15m`：產出 `coverage.out`、`coverage.html`（兩者都被 `.gitignore` 忽略，`git status` 乾淨），印出每個 package 的覆蓋率與 `total: (statements) 82.7%`；`internal/sshd` 為 77.5%（> 0，表示驗收測試有計入） |
 | AC-2 | 通過 | 合併後的 `go tool cover -func=coverage.out` 中，`cmd/freesshd/main.go` 的 `main` 為 100%（只有 ac11 建置的執行檔會跑到 `main`），`run` 100%、`dispatch` 95.6%；在 CI 上 Linux 為 88.1%、Windows 為 79.4% |
 | AC-3 | 通過 | telnetd、service、cmd/freesshd 都有測試檔（見下方）；補測試前後覆蓋率表見下；最低 3 個 package（service、cmd/freesshd、app）加上 telnetd 都達到 70% 以上（service 的 Windows 數字需要系統管理員，見下方說明） |
-| AC-4 | 通過（以 CI 為準） | 本機不是系統管理員，沒有設 `FREESSHD_SERVICE_TEST` 時 `TestServiceLifecycle`、`TestServiceInstallAutoStart` 為 SKIP（已實測）。CI Windows job 設 `FREESSHD_SERVICE_TEST=1` 且 runner 是系統管理員：service package 覆蓋率從 0.0% 升到 77.4%（本機無權限時是 38.7%，差的部分只有 install／start／stop／uninstall 實際呼叫服務管理員的路徑），CI 的「service tests (Windows)」annotation 明列 `PASS TestServiceLifecycle (2.04s)`（run 48311584178），Windows 上唯一的略過是 `TestAC6_ExecStdinPassthrough`，所以 `TestServiceInstallAutoStart` 也沒有被略過、通過了（它的名字原本不含 Service，沒有出現在 annotation，之後已改名）；測試最後會確認服務已不存在、第二次 uninstall 會失敗，`t.Cleanup` 也會保證移除 |
+| AC-4 | 通過（以 CI 為準） | 本機不是系統管理員，沒有設 `FREESSHD_SERVICE_TEST` 時 `TestServiceLifecycle`、`TestServiceInstallAutoStart` 為 SKIP（已實測）。CI Windows job 設 `FREESSHD_SERVICE_TEST=1` 且 runner 是系統管理員：service package 覆蓋率從 0.0% 升到 77.4%（本機無權限時是 38.7%，差的部分只有 install／start／stop／uninstall 實際呼叫服務管理員的路徑），CI 的「service tests (Windows)」annotation 明列 `PASS TestServiceLifecycle (2.45s)`、`PASS TestServiceInstallAutoStart (0.01s)`（run 48312317543），Windows 上唯一的略過是 `TestAC6_ExecStdinPassthrough`，兩個服務測試都沒有被略過；測試最後會確認服務已不存在、第二次 uninstall 會失敗，`t.Cleanup` 也會保證移除 |
 | AC-5 | 通過 | run 48309464022：ubuntu-latest 與 windows-latest 都成功。Linux annotation：`--- PASS: TestAC7_CannotEscapeViaSymlink (0.03s)`、`--- PASS: TestSymlinkEscape (0.00s)`，Linux 沒有任何略過的測試；job summary 顯示 `Coverage (ubuntu-latest): 87.3%`、`Coverage (windows-latest): 84.1%`（我讀的是 run 頁面的 annotations，因為 API 額度用完） |
 | AC-6 | 通過 | `README.md` 有 `## Testing`（測試分層、執行指令、覆蓋率腳本、`FREESSHD_SERVICE_TEST`、CI 說明）；`gofmt -l .` 沒有輸出；CI 也有 gofmt 步驟 |
 | AC-7 | 通過 | 原有測試：本機 Windows 非系統管理員，原有 12 個 package 加 app 原有 2 個測試共 204 個 PASS／0 FAIL／3 SKIP（`TestAC6_ExecStdinPassthrough`、`TestAC7_CannotEscapeViaSymlink`、`TestSymlinkEscape`，與基準相同；符號連結測試在本機因沒有建立符號連結的權限而略過，在 CI 上 Linux 和 Windows 都實際執行並通過）。CI 兩個平台全部通過 |
