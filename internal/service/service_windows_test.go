@@ -424,8 +424,8 @@ func TestServiceLifecycle(t *testing.T) {
 	}
 }
 
-// TestInstallAutoStart checks the start type chosen by the auto flag.
-func TestInstallAutoStart(t *testing.T) {
+// TestServiceInstallAutoStart checks the start type chosen by the auto flag.
+func TestServiceInstallAutoStart(t *testing.T) {
 	if os.Getenv("FREESSHD_SERVICE_TEST") != "1" {
 		t.Skip("set FREESSHD_SERVICE_TEST=1 (and run as administrator) to test the real service manager")
 	}
